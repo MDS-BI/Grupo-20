@@ -16,12 +16,12 @@ export function renderCommercialSummaryHtml(config, summary) {
   const pendingRows = (summary.pendingByEntity || [])
     .map(
       (row) => `
-      <li class="list-item" data-entity-id="${escapeHtml(row.entityId)}">
-        <div class="list-item-main">
+      <li class="list-item history-list-item" data-entity-id="${escapeHtml(row.entityId)}">
+        <div class="list-item-main history-item-main">
           <span class="list-item-title">${escapeHtml(row.entity ? row.entity.name : row.entityId)}</span>
-          <span class="stat-value">${row.count}</span>
+          <span class="history-count-badge">${row.count} ${row.count === 1 ? 'interacción' : 'interacciones'}</span>
         </div>
-        <button type="button" data-action="view-entity" data-entity-id="${escapeHtml(row.entityId)}">Ver ficha</button>
+        <button type="button" class="history-view-btn" data-action="view-entity" data-entity-id="${escapeHtml(row.entityId)}">Ver ficha</button>
       </li>`
     )
     .join('');
@@ -31,7 +31,7 @@ export function renderCommercialSummaryHtml(config, summary) {
     <div class="commercial-summary">
       <h2>Clientes</h2>
       ${cardsHtml(entityLabel, documentLabel, summary)}
-      <h2>Historial/Ficha</h2>
+      <h2>Historial de clientes</h2>
       ${
         empty
           ? `<p class="empty-state">Aún no hay ${escapeHtml(entityLabel.toLowerCase())} ni ${escapeHtml(documentLabel.toLowerCase())} registrados. Crea el primer registro para ver indicadores aquí.</p>`
