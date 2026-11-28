@@ -917,6 +917,8 @@ export function initApp(rootEl = null, options = {}) {
         teamFormValues: canManageTeam ? state.teamFormValues : {},
         memberFormValues: canManageTeam ? state.memberFormValues : {},
         readOnly: !canManageTeam,
+        users: listUsers(),
+        activeExecutives: listExecutiveUsers().length,
       },
       social: { values: state.socialValues, editingId: state.editingSocialId },
       chat: {
@@ -1726,11 +1728,17 @@ export function initApp(rootEl = null, options = {}) {
     const teams = state.marketingConfig.salesTeams || [];
     const teamIndex = teams.findIndex((team) => team.id === values.teamId);
     if (teamIndex < 0) return;
+    const existingMember = (teams[teamIndex].members || []).find(
+      (candidate) => candidate.id === state.editingMemberId
+    );
+    const selectedUser = values.userId ? resolveExecutive(values.userId) : null;
+    const linkedUserId = values.userId === undefined ? existingMember?.userId : selectedUser?.id;
     const member = {
       id: state.editingMemberId || `member_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name: String(values.memberName || '').trim(),
       role: String(values.memberRole || '').trim(),
       active: values.memberActive === 'on',
+      ...(linkedUserId ? { userId: linkedUserId } : {}),
     };
     const updatedTeams = teams.map((team, index) => {
       if (index !== teamIndex) return team;

@@ -198,7 +198,11 @@ export function renderMarketingHtml(config, stats, options = {}) {
     </div>
     <div class="marketing-section-panel">${
       section === 'team'
-        ? renderMarketingTeamHtml({ ...team, teams: marketingConfig.salesTeams || [], users })
+        ? renderMarketingTeamHtml({
+            ...team,
+            teams: marketingConfig.salesTeams || [],
+            users: team.users || users,
+          })
         : section === 'social'
           ? renderMarketingSocialHtml({
               ...social,

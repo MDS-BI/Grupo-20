@@ -109,7 +109,7 @@ describe('Equipo de ventas y logros en Marketing (T095)', () => {
     expect(document.querySelector('.marketing-team .empty-state').textContent).toBe(
       'Aún no hay equipos de ventas registrados.'
     );
-    expect(totals()).toEqual(['$0.00', '$0.00']);
+    expect(totals()).toEqual(['$0.00', '$0.00', '0.00%', '0']);
     expect(document.querySelector('#team-form')).toBeTruthy();
     expect(document.querySelector('#team-member-form')).toBeTruthy();
     expect(storedTeams()).toEqual([]);
@@ -245,9 +245,10 @@ describe('Equipo de ventas y logros en Marketing (T095)', () => {
     seedSale('Ana Torres', 888, { status: 'cerrado perdido' });
     refreshTeamSection();
 
-    expect(totals()).toEqual(['$350.00', '$700.00']);
+    expect(totals()).toEqual(['$350.00', '$700.00', '50.00%', '0']);
+    expect(document.querySelectorAll('.progress-track')).toHaveLength(4);
     expect(teamItem('Equipo Norte').querySelector('.team-metric').textContent).toBe(
-      'Real $350.00 · Objetivo $700.00'
+      'Real $350.00 · Objetivo $700.00 · Cumplimiento 50.00%'
     );
     expect(memberItem('Equipo Norte', 'Ana Torres').textContent).toContain(
       'Real $350.00 · Objetivo $700.00'
@@ -258,14 +259,14 @@ describe('Equipo de ventas y logros en Marketing (T095)', () => {
 
     updateDocument(firstSale.id, { importe: 150 });
     refreshTeamSection();
-    expect(totals()).toEqual(['$400.00', '$800.00']);
+    expect(totals()).toEqual(['$400.00', '$800.00', '50.00%', '0']);
     expect(memberItem('Equipo Norte', 'Ana Torres').textContent).toContain(
       'Real $400.00 · Objetivo $800.00'
     );
 
     deleteDocument(firstSale.id);
     refreshTeamSection();
-    expect(totals()).toEqual(['$250.00', '$500.00']);
+    expect(totals()).toEqual(['$250.00', '$500.00', '50.00%', '0']);
     expect(memberItem('Equipo Norte', 'Ana Torres').textContent).toContain(
       'Real $250.00 · Objetivo $500.00'
     );
@@ -295,7 +296,7 @@ describe('Equipo de ventas y logros en Marketing (T095)', () => {
       expect(stored).not.toContain(key);
     }
 
-    expect(totals()).toEqual(['$120.00', '$240.00']);
+    expect(totals()).toEqual(['$120.00', '$240.00', '50.00%', '0']);
     expect(
       memberItem('Equipo Norte', 'Ana Torres').querySelectorAll('input, select, textarea')
     ).toHaveLength(0);

@@ -95,11 +95,13 @@ La forma de estos datos y reglas está en [`contracts/marketing.md`](contracts/m
 ## Validación de Equipos de ventas y logros, Redes y Dudas y consultas
 
 1. Abra «Equipos de ventas y logros», cree un equipo y un integrante con nombre, cargo y estado, confirme que no hay casillas para capturar objetivo mensual ni real mensual, y recargue la página para verificar que la definición persiste.
-2. Registre documentos «Cerrado ganado» del mes para el ejecutivo asignado y confirme que el real mensual es la suma de sus importes y que el objetivo mensual es la proyección `ventas ÷ días transcurridos × días del mes`; sin ventas, ambos muestran cero.
-3. Abra «Redes sociales», registre una interacción de Instagram vinculada a un prospecto con plataforma, fecha, tipo, nota y enlace, y compruebe que aparece ordenada por fecha en la vista y en la ficha de la entidad.
-4. Abra «Dudas y consultas» desde `?view=capture` y desde Marketing; confirme que una pregunta configurada recibe su respuesta rápida sin recarga y que una pregunta sin coincidencia muestra el acuse exacto `Consulta registrada; un ejecutivo hará seguimiento.` y queda guardada como documento para seguimiento.
-5. Intente enviar el primer mensaje sin marcar el consentimiento de «Dudas y consultas»: el envío debe bloquearse y no debe registrarse ningún mensaje.
-6. Compruebe que los mensajes de «Dudas y consultas» (con `canal: 'chat'`) y las interacciones de redes aparecen en la ficha de la entidad vinculada y permanecen intactos al navegar entre vistas.
+2. Registre documentos «Cerrado ganado» del mes para el ejecutivo asignado y confirme que el real mensual es la suma de sus importes y que el objetivo mensual es la proyección `ventas ÷ días transcurridos × días del mes`; sin ventas, ambos muestran cero. El selector «Vinculado a usuario» debe ofrecer solo usuarios activos Nivel 2 o Nivel 4 y la vinculación debe conservarse al guardar.
+3. Al cargar la demostración confirme que aparecen «Equipo 1» y «Equipo 2» con tres integrantes cada uno, con nombre completo, cargo y estado; cada integrante está vinculado a un usuario comercial activo, a un cliente asignado y a interacciones previas, con una venta ganada del mes si hacía falta. Repita la carga y compruebe que no hay duplicados ni cambios en los registros previos (FR-133, SC-055).
+4. Compruebe que «Porcentaje de cumplimiento», «Ejecutivos activos» y las barras de progreso global, por equipo y por integrante se calculan desde esos registros, sin campos para capturar cifras, y que se actualizan al crear, editar o eliminar una venta del mes (FR-134, SC-055).
+5. Abra «Redes sociales», registre una interacción de Instagram vinculada a un prospecto con plataforma, fecha, tipo, nota y enlace, y compruebe que aparece ordenada por fecha en la vista y en la ficha de la entidad.
+6. Abra «Dudas y consultas» desde `?view=capture` y desde Marketing; confirme que una pregunta configurada recibe su respuesta rápida sin recarga y que una pregunta sin coincidencia muestra el acuse exacto `Consulta registrada; un ejecutivo hará seguimiento.` y queda guardada como documento para seguimiento.
+7. Intente enviar el primer mensaje sin marcar el consentimiento de «Dudas y consultas»: el envío debe bloquearse y no debe registrarse ningún mensaje.
+8. Compruebe que los mensajes de «Dudas y consultas» (con `canal: 'chat'`) y las interacciones de redes aparecen en la ficha de la entidad vinculada y permanecen intactos al navegar entre vistas.
 
 ## Validación de Campañas y Rendimiento
 

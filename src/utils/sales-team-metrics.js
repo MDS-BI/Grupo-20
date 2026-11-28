@@ -25,6 +25,11 @@ function hasValue(value) {
   return value !== undefined && value !== null && String(value).trim() !== '';
 }
 
+function complianceRate(realMonthly, monthlyGoal) {
+  if (!monthlyGoal) return 0;
+  return Number(((realMonthly / monthlyGoal) * 100).toFixed(2));
+}
+
 export function computeSalesTeamMetrics({
   teams = [],
   entities = [],
@@ -78,34 +83,40 @@ export function computeSalesTeamMetrics({
       if (member?.active !== false) {
         for (const key of executiveKeys) realMonthly += wonByExecutive.get(key) || 0;
       }
+      const monthlyGoal = projectGoal(realMonthly, elapsedDays, daysInMonth);
       return {
         id: member?.id,
         name: member?.name,
         role: member?.role,
         active: member?.active,
         realMonthly,
-        monthlyGoal: projectGoal(realMonthly, elapsedDays, daysInMonth),
+        monthlyGoal,
+        compliance: complianceRate(realMonthly, monthlyGoal),
       };
     });
     const realMonthly = members.reduce(
       (sum, member) => sum + (member.active === false ? 0 : member.realMonthly),
       0
     );
+    const monthlyGoal = projectGoal(realMonthly, elapsedDays, daysInMonth);
     return {
       id: team?.id,
       name: team?.name,
       members,
       realMonthly,
-      monthlyGoal: projectGoal(realMonthly, elapsedDays, daysInMonth),
+      monthlyGoal,
+      compliance: complianceRate(realMonthly, monthlyGoal),
     };
   });
 
   const totalsReal = resultTeams.reduce((sum, team) => sum + team.realMonthly, 0);
+  const totalsGoal = projectGoal(totalsReal, elapsedDays, daysInMonth);
   return {
     teams: resultTeams,
     totals: {
       realMonthly: totalsReal,
-      monthlyGoal: projectGoal(totalsReal, elapsedDays, daysInMonth),
+      monthlyGoal: totalsGoal,
+      compliance: complianceRate(totalsReal, totalsGoal),
     },
   };
 }

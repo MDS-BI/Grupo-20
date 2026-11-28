@@ -1,4 +1,4 @@
-import { listExecutiveUsers } from './auth.js';
+import { createUser, listExecutiveUsers, listUsers, normalizeUsername } from './auth.js';
 import {
   CATALOG_STORAGE_KEY,
   DEFAULT_CATALOG_SERVICES,
@@ -33,12 +33,14 @@ export const DEMO_COUNTS = Object.freeze({
   tickets: 8,
   campaigns: 4,
   services: 8,
+  sales: 6,
 });
 export const DEMO_RECORD_KEYS = Object.freeze({
   client: 'demo-client-',
   interaction: 'demo-interaction-',
   quote: 'demo-quote-',
   ticket: 'demo-ticket-',
+  sale: 'demo-sale-',
   campaign: 'camp-demo-',
   service: 'svc-demo-',
 });
@@ -218,6 +220,87 @@ const SERVICE_SPECS = [
     basePriceUsd: 540,
     status: 'Inactivo',
     archivedOffset: -12,
+  },
+];
+
+const SALES_TEAM_SPECS = [
+  {
+    id: 'team-demo-1',
+    name: 'Equipo 1',
+    members: [
+      {
+        id: 'member-demo-1-1',
+        username: 'Ana Torres',
+        name: 'Ana Torres',
+        role: 'Ejecutiva de ventas',
+        active: true,
+        clientKey: `${DEMO_RECORD_KEYS.client}01`,
+        clientIndex: 0,
+        saleDay: 2,
+        saleAmount: 1850,
+      },
+      {
+        id: 'member-demo-1-2',
+        username: 'Bruno Soto',
+        name: 'Bruno Soto',
+        role: 'Ejecutivo de ventas',
+        active: true,
+        clientKey: `${DEMO_RECORD_KEYS.client}04`,
+        clientIndex: 3,
+        saleDay: 5,
+        saleAmount: 2120,
+      },
+      {
+        id: 'member-demo-1-3',
+        username: 'Clara Medina',
+        name: 'Clara Medina',
+        role: 'Líder comercial',
+        active: false,
+        clientKey: `${DEMO_RECORD_KEYS.client}07`,
+        clientIndex: 6,
+        saleDay: 8,
+        saleAmount: 1740,
+      },
+    ],
+  },
+  {
+    id: 'team-demo-2',
+    name: 'Equipo 2',
+    members: [
+      {
+        id: 'member-demo-2-1',
+        username: 'Diego Ruiz',
+        name: 'Diego Ruiz',
+        role: 'Ejecutivo de ventas',
+        active: true,
+        clientKey: `${DEMO_RECORD_KEYS.client}10`,
+        clientIndex: 9,
+        saleDay: 11,
+        saleAmount: 1980,
+      },
+      {
+        id: 'member-demo-2-2',
+        username: 'Elena Fuentes',
+        name: 'Elena Fuentes',
+        role: 'Ejecutiva de ventas',
+        active: true,
+        clientKey: `${DEMO_RECORD_KEYS.client}13`,
+        clientIndex: 12,
+        saleDay: 14,
+        saleAmount: 2260,
+      },
+      {
+        id: 'member-demo-2-3',
+        username: 'Fernando Ortiz',
+        name: 'Fernando Ortiz',
+        role: 'Ejecutivo de ventas',
+        active: true,
+        clientKey: `${DEMO_RECORD_KEYS.client}16`,
+        clientIndex: 15,
+        saleDay: 17,
+        saleAmount: 1650,
+      },
+    ],
   },
 ];
 
@@ -609,6 +692,206 @@ function buildDocuments(existing, entities, services, config, errors) {
   }
 
   return { documents, interactionsCreated, quotesCreated, ticketsCreated };
+}
+
+function currentMonthISO(preferredDay) {
+  const [year, month, today] = localTodayISO().split('-').map(Number);
+  const day = Math.min(Math.max(Number(preferredDay) || 1, 1), today);
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+function findSalesUser(memberSpec) {
+  const key = normalizeUsername(memberSpec.username);
+  return (
+    listUsers().find((user) => user.active !== false && normalizeUsername(user.username) === key) ||
+    null
+  );
+}
+
+function ensureSalesTeamUsers() {
+  let created = 0;
+  for (const team of SALES_TEAM_SPECS) {
+    for (const member of team.members) {
+      const key = normalizeUsername(member.username);
+      if (listUsers().some((user) => normalizeUsername(user.username) === key)) continue;
+      createUser({ username: member.username, rank: 'n2_sales' });
+      created += 1;
+    }
+  }
+  return created;
+}
+
+function buildSalesTeams(existing, errors) {
+  const teams = Array.isArray(existing.salesTeams) ? [...existing.salesTeams] : [];
+  const existingIds = new Set(teams.map((team) => team.id).filter(Boolean));
+  const existingNames = new Set(teams.map((team) => normalizeCode(team.name)).filter(Boolean));
+  let created = 0;
+
+  for (const spec of SALES_TEAM_SPECS) {
+    if (existingIds.has(spec.id) || existingNames.has(normalizeCode(spec.name))) continue;
+    const members = spec.members.map((memberSpec) => {
+      const user = findSalesUser(memberSpec);
+      if (!user) {
+        errors.push(`equipos: ${memberSpec.username} no es un usuario comercial autorizado.`);
+        return null;
+      }
+      return {
+        id: memberSpec.id,
+        name: memberSpec.name,
+        role: memberSpec.role,
+        active: memberSpec.active,
+        userId: user.id,
+      };
+    });
+    if (members.some((member) => !member)) continue;
+    teams.push({ id: spec.id, name: spec.name, members });
+    existingIds.add(spec.id);
+    existingNames.add(normalizeCode(spec.name));
+    created += 1;
+  }
+
+  return { teams, created };
+}
+
+function assignSalesClients(entities, errors) {
+  const activeEntities = entities.filter((entity) => !entity.archivedAt);
+  const specs = SALES_TEAM_SPECS.flatMap((team) => team.members);
+  let updated = 0;
+
+  for (const memberSpec of specs) {
+    const user = findSalesUser(memberSpec);
+    if (!user) continue;
+    const entity =
+      entities.find(
+        (candidate) => candidate.demoKey === memberSpec.clientKey && !candidate.archivedAt
+      ) || activeEntities[memberSpec.clientIndex % activeEntities.length];
+    if (!entity) {
+      errors.push(`equipos: no hay cliente activo para ${memberSpec.name}.`);
+      continue;
+    }
+    if (entity.demoSalesAssigned) continue;
+    entity.ejecutivo_asignado = user.id;
+    entity.ownerId = user.id;
+    entity.demoSalesAssigned = true;
+    updated += 1;
+  }
+
+  return { entities, updated };
+}
+
+function buildSalesDocuments(existing, entities, services, config, errors) {
+  const documents = [...existing];
+  const existingKeys = new Set(documents.map((document) => document.demoKey).filter(Boolean));
+  const activeEntities = entities.filter((entity) => !entity.archivedAt);
+  const activeServices = activeCatalogServices(services);
+  const servicePool = activeServices.length
+    ? activeServices
+    : activeCatalogServices(DEFAULT_CATALOG_SERVICES);
+  const [year, month] = localTodayISO().split('-');
+  const specs = SALES_TEAM_SPECS.flatMap((team) => team.members);
+  let created = 0;
+
+  for (const [index, memberSpec] of specs.entries()) {
+    const key = `${DEMO_RECORD_KEYS.sale}${year}${month}-${pad(index + 1)}`;
+    if (existingKeys.has(key)) continue;
+    const user = findSalesUser(memberSpec);
+    const entity =
+      entities.find(
+        (candidate) => candidate.demoKey === memberSpec.clientKey && !candidate.archivedAt
+      ) || activeEntities[memberSpec.clientIndex % activeEntities.length];
+    if (!user || !entity) {
+      errors.push(`ventas: faltan relaciones para ${memberSpec.name}.`);
+      continue;
+    }
+    const service = servicePool[index % servicePool.length];
+    const startDate = currentMonthISO(memberSpec.saleDay);
+    const document = {
+      demoKey: key,
+      id: generateRecordId(),
+      entity_id: entity.entity_id,
+      startDate,
+      endDate: startDate,
+      notes: `${DEMO_MARKER} Venta de ${memberSpec.name} a ${entity.name} por ${service.name}.`,
+      status: 'cerrado ganado',
+      createdAt: stamp(startDate),
+      updatedAt: stamp(startDate),
+      ownerId: user.id,
+      assignedUserIdAtSale: user.id,
+      importe: memberSpec.saleAmount,
+      servicio_interes: service.name,
+      servicio_codigo: service.code,
+      monto_estimado: Number(service.basePriceUsd),
+      precio_aplicado_usd: Number(service.basePriceUsd),
+      automation_key: key,
+      tipo_interaccion: 'reunion',
+      canal: 'reunion',
+      campaña: 'Campaña Referidos Pyme',
+      campaignId: 'camp-demo-04',
+    };
+    const errorsForDocument = validateDocumentData(document, {
+      entities,
+      documents,
+      customFieldDefs: config.customFields.document,
+      statusLifecycle: config.statusLifecycle,
+      documentRules: config.documentRules,
+      entity,
+    });
+    if (Object.keys(errorsForDocument).length) {
+      errors.push(`${key}: ${Object.values(errorsForDocument).join(' ')}`);
+      continue;
+    }
+    documents.push(document);
+    existingKeys.add(key);
+    created += 1;
+  }
+
+  return { documents, created };
+}
+
+export function ensureSalesTeamDemoData() {
+  const config = loadModuleConfig(MODULE_CONFIG).config;
+  setActiveConfig(config);
+  const errors = [];
+  const rawMarketing = readJson(MARKETING_CONFIG_KEY, null);
+  const marketingBefore =
+    rawMarketing && typeof rawMarketing === 'object' && !Array.isArray(rawMarketing)
+      ? rawMarketing
+      : {
+          salesTeams: config.marketing?.salesTeams || [],
+          faq: config.marketing?.faq || [],
+          campaigns: [],
+        };
+
+  const usersCreated = ensureSalesTeamUsers();
+  const teamsResult = buildSalesTeams(marketingBefore, errors);
+  const clientsResult = assignSalesClients(loadEntities(), errors);
+  const rawServices = readJson(CATALOG_STORAGE_KEY, []);
+  const services =
+    Array.isArray(rawServices) && rawServices.length
+      ? rawServices.map(normalizeCatalogService).filter((service) => service?.id && service?.code)
+      : DEFAULT_CATALOG_SERVICES.map(normalizeCatalogService);
+  const salesResult = buildSalesDocuments(
+    loadDocuments(),
+    clientsResult.entities,
+    services,
+    config,
+    errors
+  );
+
+  if (teamsResult.created) {
+    writeJson(MARKETING_CONFIG_KEY, { ...marketingBefore, salesTeams: teamsResult.teams });
+  }
+  if (clientsResult.updated) writeJson(ENTITIES_KEY, clientsResult.entities);
+  if (salesResult.created) writeJson(DOCUMENTS_KEY, salesResult.documents);
+
+  return {
+    usersCreated,
+    teamsCreated: teamsResult.created,
+    clientsAssigned: clientsResult.updated,
+    salesCreated: salesResult.created,
+    totalTeams: teamsResult.teams.length,
+    errors,
+  };
 }
 
 export function ensureDemoData() {

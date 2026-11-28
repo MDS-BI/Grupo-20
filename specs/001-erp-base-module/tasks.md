@@ -713,6 +713,21 @@ description: 'Lista de tareas para la implementación del módulo base ERP'
 
 ---
 
+## Phase 35: Equipos de demostración, cumplimiento y ejecutivos activos (Priority: P2)
+
+**Purpose**: Completar «Equipos de ventas y logros» con datos ficticios coherentes y con indicadores calculados, visibles y no duplicados.
+
+- [x] T311 [P] Crear `tests/integration/sales-team-demo.test.js` para la siembra idempotente, las relaciones usuario/cliente/interacción, la visibilidad en interfaz, el cumplimiento, las barras y el conteo de ejecutivos (FR-133, FR-134, SC-055).
+- [x] T312 [P] Actualizar `tests/unit/sales-team-metrics.test.js` y `tests/integration/marketing-team.test.js` con el porcentaje de cumplimiento derivado, las barras y los cuatro indicadores globales (FR-134, SC-022, SC-055).
+- [x] T313 Añadir `ensureSalesTeamDemoData()` en `src/demo-data.js` y llamarla desde `src/main.js` para sembrar usuarios comerciales, «Equipo 1»/«Equipo 2», integrantes, asignaciones y ventas del mes sin duplicar registros previos (FR-133, SC-055).
+- [x] T314 Conservar `userId` en `normalizeMarketingConfig()` y en `handleMemberSubmit()`, y pasar `users`/`activeExecutives` a la vista de Marketing para que el selector y el conteo sean visibles (FR-077, FR-099, FR-100, FR-134).
+- [x] T315 Añadir `compliance` a `computeSalesTeamMetrics()` y renderizar el porcentaje, las barras de progreso accesibles y «Ejecutivos activos» en `src/components/marketing-team.js` con estilos en `src/styles.css`, sin cambiar las fórmulas de real y objetivo (FR-078, FR-079, FR-134).
+- [x] T316 Alinear `spec.md`, `plan.md`, `data-model.md`, `contracts/marketing.md`, `quickstart.md` y `README.md` con FR-133/FR-134 y SC-055; ejecutar `npm test`, `npm run lint`, `npm run format:check` y `npm run build` (SC-055).
+
+**Checkpoint**: la demostración muestra dos equipos vinculados a registros reales y todos sus logros se derivan de lo almacenado, conservando permisos, funcionalidades y datos previos.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

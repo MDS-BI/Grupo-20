@@ -105,6 +105,8 @@ describe('Métricas del equipo de ventas (T094/T096)', () => {
       ['Bruno', 200],
     ]);
     expect(result.totals.realMonthly).toBe(350);
+    expect(result.totals.compliance).toBe(48.39);
+    expect(result.teams[0].members.map((member) => member.compliance)).toEqual([48.39, 48.39]);
   });
 
   it('proyecta el objetivo mensual con dos decimales', () => {
@@ -125,7 +127,11 @@ describe('Métricas del equipo de ventas (T094/T096)', () => {
     expect(result.teams[0].members.map((member) => member.monthlyGoal)).toEqual([3100, 103.32]);
     expect(result.teams[0].realMonthly).toBe(1033.33);
     expect(result.teams[0].monthlyGoal).toBe(3203.32);
-    expect(result.totals).toEqual({ realMonthly: 1033.33, monthlyGoal: 3203.32 });
+    expect(result.totals).toEqual({
+      realMonthly: 1033.33,
+      monthlyGoal: 3203.32,
+      compliance: 32.26,
+    });
   });
 
   it('devuelve ceros sin ventas y cuando no hay días transcurridos', () => {
@@ -139,7 +145,7 @@ describe('Métricas del equipo de ventas (T094/T096)', () => {
       empty.teams[0].members.every((member) => member.realMonthly === 0 && member.monthlyGoal === 0)
     ).toBe(true);
     expect(empty.teams[0]).toMatchObject({ realMonthly: 0, monthlyGoal: 0 });
-    expect(empty.totals).toEqual({ realMonthly: 0, monthlyGoal: 0 });
+    expect(empty.totals).toEqual({ realMonthly: 0, monthlyGoal: 0, compliance: 0 });
 
     const noDays = computeSalesTeamMetrics({
       teams: sampleTeams(),
@@ -156,6 +162,7 @@ describe('Métricas del equipo de ventas (T094/T096)', () => {
     expect(noDays.totals.realMonthly).toBe(500);
     expect(noDays.teams[0].monthlyGoal).toBe(0);
     expect(noDays.totals.monthlyGoal).toBe(0);
+    expect(noDays.totals.compliance).toBe(0);
   });
 
   it('agrupa por equipo e ignora a los integrantes inactivos en los totales', () => {
@@ -195,9 +202,10 @@ describe('Métricas del equipo de ventas (T094/T096)', () => {
       active: false,
       realMonthly: 0,
       monthlyGoal: 0,
+      compliance: 0,
     });
     expect(result.teams.map((team) => team.monthlyGoal)).toEqual([310, 155]);
-    expect(result.totals).toEqual({ realMonthly: 150, monthlyGoal: 465 });
+    expect(result.totals).toEqual({ realMonthly: 150, monthlyGoal: 465, compliance: 32.26 });
   });
 
   it('usa member.executive como alternativa al nombre del integrante', () => {

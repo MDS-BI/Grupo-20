@@ -39,7 +39,7 @@ Un documento de campaña omitida por solapamiento conserva `campaignId`, entidad
 - `computeMarketingStats({ entities, documents })`: devuelve las cinco tarjetas del panel y el embudo por estados de documento, sin escribir en `localStorage` (FR-072 a FR-074). Sus fórmulas son: `totalEntities` = conteo de entidades activas sin `archivedAt`; `totalDocuments` = conteo de documentos vinculados a entidades activas; `closedWon` = conteo, no importe, de documentos con `normalizeText(status) === 'cerrado ganado'`; `conversionRate` = `closedWon / totalEntities * 100`, con cero si no hay entidades activas; `pipeline` = suma de `importe` de esos documentos ganados, en USD; `funnel` = conteo y porcentajes por estado de documento de las entidades activas (FR-035, FR-103).
 - `createProspectFromCapture(values, config)`: crea una entidad con `estado_comercial = 'prospecto'` y los datos de consentimiento; falla si `consentimiento` no es `true`. La pestaña «Solicitar cotización» del Portal del Cliente reutiliza esta operación y añade un `Documento` con `servicio_interes` y `monto_estimado` en USD, sin otra ruta de captura (FR-115, FR-125).
 - `runAutomationRules(event, entity, config, documents, context)`: evalúa reglas y campañas aplicables; devuelve los documentos a persistir en el historial de la entidad. `context` aporta `from`/`to` en `stage_changed` y `campaignId` cuando aplica (FR-070, FR-086, FR-089, FR-090).
-- `computeSalesTeamMetrics(team, entities, documents, now)`: devuelve por integrante `realMensual` = suma en USD de importes de documentos «Cerrado ganado» del mes atribuidos al `userId` vinculado (con `assignedUserIdAtSale` cuando exista y, en su defecto, `ejecutivo_asignado`), y `objetivoMensual` = `realMensual / díasTranscurridos * díasDelMes`, en USD, con cero sin ventas o sin días transcurridos (FR-078, FR-079, FR-125).
+- `computeSalesTeamMetrics({ teams, entities, documents, now })`: devuelve por integrante `realMensual` = suma en USD de importes de documentos «Cerrado ganado» del mes atribuidos al `userId` vinculado (con `assignedUserIdAtSale` cuando exista y, en su defecto, `ejecutivo_asignado`), `objetivoMensual` = `realMensual / díasTranscurridos * díasDelMes`, en USD, con cero sin ventas o sin días transcurridos, y `compliance` = `realMensual / objetivoMensual * 100` con dos decimales (cero si el objetivo es cero). Los mismos tres valores derivados se agregan por equipo y en `totals`, sin escribir en `localStorage` (FR-078, FR-079, FR-125, FR-134).
 - `answerFaq(question, config)`: normaliza la pregunta y devuelve la respuesta de `marketing.faq` o `null` cuando no hay coincidencia (FR-082). La respuesta no modifica el `Documento` de «Dudas y consultas».
 - `registerSocialInteraction(values, entity, config)`: crea el `Documento` de redes con plataforma, fecha, tipo, nota y enlace (FR-080, FR-081).
 - `registerChatMessage(values, entity, config)`: crea el `Documento` de «Dudas y consultas» con `canal = 'chat'`; exige consentimiento previo para el primer mensaje (FR-083, FR-085, FR-092).
@@ -57,6 +57,8 @@ Un documento de campaña omitida por solapamiento conserva `campaignId`, entidad
 - Entre campañas solapadas se ejecuta solo la más reciente y las demás quedan como «omitida por solapamiento», sin acciones duplicadas (FR-090, SC-025).
 - El campo `campaña` es opcional; los registros sin valor aparecen bajo «Sin campaña» (FR-088, SC-026).
 - El real mensual y el objetivo mensual del equipo son calculados por el sistema con las fórmulas de FR-078 y FR-079, sin captura manual (SC-022).
+- El porcentaje de cumplimiento y la barra de progreso se derivan de `realMensual` y `objetivoMensual` para cada integrante, cada equipo y el total; la barra expone `role="progressbar"`, `aria-valuemin="0"`, `aria-valuemax="100"` y `aria-valuenow` con ese porcentaje. «Ejecutivos activos» muestra `listExecutiveUsers().length`, contado desde los usuarios vigentes Nivel 2 o Nivel 4. Ninguno de estos valores tiene campo de captura ni se persiste como cifra manual (FR-134, SC-055).
+- Al cargar la demostración se siembran «Equipo 1» y «Equipo 2» con tres integrantes cada uno, usuarios comerciales activos, clientes asignados e interacciones existentes; si un usuario no tiene venta ganada del mes, se agrega un `Documento` con `status = 'cerrado ganado'`, `assignedUserIdAtSale`, `importe` positivo y `startDate` del mes actual. La operación es idempotente y conserva los registros previos (FR-133, SC-055).
 - Las interacciones de redes se guardan como documentos vinculados, ordenados por fecha y visibles en la ficha (FR-080, FR-081, SC-023).
 - Una campaña sin registros muestra cero con la explicación clara `Sin registros para esta campaña.`; los indicadores se actualizan sin recarga (FR-087, SC-026).
 - «Rendimiento de campañas» muestra seis indicadores separados: prospectos capturados, conversiones por etapa, tasa de conversión, interacciones registradas, consultas respondidas y ventas «Cerrado ganado» (FR-087).
@@ -75,7 +77,7 @@ marketing: {
       action: 'notify', label: 'Prospecto en seguimiento' }
   ],
   salesTeams: [
-    { name: 'Equipo Norte', integrantes: [{ name: 'Ana', role: 'Ejecutiva', active: true }] }
+    { name: 'Equipo Norte', members: [{ name: 'Ana', role: 'Ejecutiva', active: true, userId: 'user-ventas' }] }
   ],
   faq: [
     { pregunta: '¿Cómo capturo prospectos?', respuesta: 'Use el formulario público con consentimiento.' }
@@ -90,7 +92,7 @@ marketing: {
 - `privacyNoticeVersion`: texto no vacío; se copia a cada prospecto y a «Dudas y consultas».
 - `captureFields`: arreglo opcional de claves visibles y capturables por el formulario público.
 - `automationRules`: arreglo opcional; `event` debe ser `entity_created`, `stage_changed` o `document_created`; `action` debe ser una acción interna válida; `label` no puede estar vacío.
-- `salesTeams`: arreglo opcional de equipos con integrantes editable; no incluye métricas calculadas.
+- `salesTeams`: arreglo opcional de equipos con `members` editables (`name`, `role`, `active` y `userId` de usuario comercial activo); no incluye métricas calculadas.
 - `faq`: arreglo opcional de pares `pregunta`/`respuesta` no vacíos.
 - `campaigns`: arreglo opcional con `name`, `stage`, `startDate`, `endDate`, `status` y `createdAt` derivado al crear. Sin fechas válidas, la campaña no se ejecuta.
 - `salesTeams` y `campaigns` actúan como semilla: las definiciones creadas o editadas por el usuario se persisten en `erp_marketing_config`, sin alterar `src/module-config.js` ni crear entidades nuevas.
@@ -116,7 +118,7 @@ marketing: {
 
 - El acceso a Marketing requiere una sesión vigente y `can(rank, 'marketing:view')`. Nivel 4 y Nivel 3 pueden entrar; Nivel 2, Nivel 1 y visitantes no.
 - Nivel 3 crea, edita y elimina solo interacciones de redes de cualquier prospecto o cliente con `document:create`, `document:edit_any` y `document:delete` bajo contexto `documentType = 'social'`, y responde «Dudas y consultas» con `chat:answer`. No crea, edita, elimina ni cambia el estado de documentos de venta, otros documentos comerciales ni tickets; cualquier intento recibe `No tienes permiso para realizar esta acción` en la capa de datos (FR-094, FR-095).
-- «Equipo de ventas y logros» usa `can(rank, 'team:view_all')`, `can(rank, 'team:view_own', { ownerId })` y `can(rank, 'team:manage')`: N4 edita equipos, N3 solo lee y N2 ve únicamente su propio real y objetivo. Cada integrante vincula `userId` de un usuario activo Nivel 2 o Nivel 4, y `computeSalesTeamMetrics()` filtra entidades por `ejecutivo_asignado = userId`.
+- «Equipo de ventas y logros» usa `can(rank, 'team:view_all')`, `can(rank, 'team:view_own', { ownerId })` y `can(rank, 'team:manage')`: N4 edita equipos, N3 solo lee y N2 ve únicamente su propio real, objetivo, cumplimiento y barra de progreso. Cada integrante vincula `userId` de un usuario activo Nivel 2 o Nivel 4, y `computeSalesTeamMetrics()` filtra entidades por `ejecutivo_asignado = userId`, dando prioridad a `assignedUserIdAtSale`. El conteo de ejecutivos activos se obtiene de la misma fuente de usuarios autorizados y no habilita acciones de gestión.
 - Las campañas usan `campaign:create`, `campaign:view`, `campaign:edit_own`, `campaign:stop_own` y `campaign:stop_any` con `context.campaignOwnerId`: N3 crea, edita, detiene y consulta solo las suyas; N4 puede detener cualquier campaña.
 - Las reglas automáticas y las campañas ejecutan sus acciones internas como identidad «Sistema» con independencia del usuario conectado en ese momento (FR-101). El historial de cada campaña conserva además el `userId` de quien la creó, aunque cambie de rango o sea desactivado.
 - Los mensajes del chat y las interacciones de redes siguen sujetos a consentimiento; el seguimiento del chat por Nivel 1 usa `can(rank, 'chat:answer')` y no permite cambiar estados de documentos. Las consultas sin coincidencia se registran con `chat:create_query`.

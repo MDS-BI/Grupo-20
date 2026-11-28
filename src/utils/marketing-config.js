@@ -117,6 +117,9 @@ export function validateMarketingConfig(raw, errors = []) {
         if (member.active !== undefined && typeof member.active !== 'boolean') {
           errors.push(`${memberPath}.active debe ser booleano.`);
         }
+        if (member.userId !== undefined && typeof member.userId !== 'string') {
+          errors.push(`${memberPath}.userId debe ser una cadena.`);
+        }
       }
     }
   }
@@ -188,6 +191,7 @@ function normalizeSalesTeams(raw) {
       name: member.name.trim(),
       role: member.role.trim(),
       active: member.active !== false,
+      ...(member.userId ? { userId: member.userId } : {}),
       ...(member.executive ? { executive: member.executive } : {}),
     })),
   }));

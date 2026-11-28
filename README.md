@@ -62,6 +62,14 @@ El inicio de sesión funciona en modo demostración: la pantalla ofrece un botó
 
 Los cuatro botones iniciales se etiquetan «Gerente», «Marketing», «Ventas» y «Atención al Cliente»; los usuarios creados por Gerencia aparecen detrás, en orden de registro, y los desactivados dejan de ofrecerse. Los rangos conservan la matriz única de permisos definida en `specs/001-erp-base-module/spec.md`.
 
+## Equipos de ventas de demostración y logros
+
+Al iniciar la aplicación se completa el dataset de demostración con **Equipo 1** y **Equipo 2**, tres integrantes ficticios por equipo (nombre completo, cargo y estado Activo/Inactivo) y seis usuarios comerciales activos: Ana Torres, Bruno Soto, Clara Medina, Diego Ruiz, Elena Fuentes y Fernando Ortiz. Estos usuarios aparecen como botones de acceso después de los cuatro iniciales y pueden ser consultados por Gerencia en «Gestionar usuarios».
+
+Cada integrante queda vinculado a su usuario comercial, a un cliente con `ejecutivo_asignado` igual a ese usuario y al historial de interacciones de ese cliente. Si el usuario no tiene una venta «Cerrado ganado» del mes, la siembra agrega un `Documento` con `assignedUserIdAtSale`, `importe` y `startDate` del mes actual. La operación es idempotente: repetir la carga no duplica equipos, usuarios, asignaciones ni ventas y conserva los registros que ya existieran.
+
+En **Marketing → Equipos de ventas y logros** se muestran «Real mensual», «Objetivo mensual», «Porcentaje de cumplimiento» y «Ejecutivos activos», además de una barra de progreso global, una por equipo y una por integrante. El real sigue siendo la suma de ventas ganadas del mes; el objetivo, la proyección `real ÷ días transcurridos × días del mes`; el cumplimiento, `real ÷ objetivo × 100`; y el conteo de ejecutivos, los usuarios activos Nivel 2 o Nivel 4. Ninguna cifra se captura ni se guarda manualmente: todos los indicadores se recalculan desde `erp_entities`, `erp_documents`, `erp_marketing_config` y `erp_users` al abrir la vista o al cambiar los registros. Los formularios, permisos y acciones de alta, edición y baja siguen funcionando igual, incluido el selector «Vinculado a usuario».
+
 **Limitación de `?view=capture`**: no hay backend, por lo que la captura pública y el chat embebido requieren el **mismo origen** (host y puerto) que la aplicación; no se pueden incrustar en otro dominio ni resolverse añadiendo dependencias. Los registros quedan en el `localStorage` de esa aplicación, como describe `specs/001-erp-base-module/contracts/marketing.md`.
 
 ## Building Custom Modules
@@ -138,6 +146,7 @@ If the rest of the configuration is invalid (unknown field types, custom field k
 2. Envíe el formulario con consentimiento: se crea una entidad en estado `prospecto` y se registra la ejecución automática de captura en su historial.
 3. Acceda a **Marketing** desde la barra lateral: las cinco tarjetas del panel (entidades, documentos, «Cerrado ganado», «Tasa de conversión» y «Pipeline (USD)») y el embudo por estados de documento coinciden con el panel, junto a «Últimas Interacciones / Próximos Seguimientos». No aparecen la torta «Estado comercial de la cartera» ni el selector de etapas.
 4. Tras crear o editar un documento, las tarjetas y el embudo se actualizan sin recargar; las reglas automáticas dejan constancia en el historial de la entidad.
+5. Abra Marketing → «Equipos de ventas y logros» y confirme que «Equipo 1» y «Equipo 2» muestran tres integrantes con usuario, cliente e interacciones vinculadas, que el real, el objetivo, el cumplimiento, las barras y el conteo de ejecutivos activos coinciden con los registros, y que recargar no duplica la demostración.
 
 ## Validación de la navegación lateral
 
