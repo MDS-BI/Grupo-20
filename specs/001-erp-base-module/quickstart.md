@@ -261,3 +261,18 @@ La forma observable de estas reglas está en [`contracts/dashboard-charts.md`](c
 5. **Rendimiento de campañas con seis indicadores**: abra «Rendimiento de campañas» y confirme que aparecen por separado, en la vista global y por campaña, estos seis indicadores: prospectos capturados, conversiones por etapa, tasa de conversión, interacciones registradas, consultas respondidas y ventas «Cerrado ganado». Registre un prospecto, una interacción, una consulta respondida o una venta «Cerrado ganado» atribuida a una campaña y verifique que los indicadores correspondientes se actualizan sin recarga; una campaña sin registros muestra cero en sus indicadores.
 
 La forma de estas reglas está en [`contracts/auth.md`](contracts/auth.md), [`contracts/marketing.md`](contracts/marketing.md), [`contracts/dashboard-charts.md`](contracts/dashboard-charts.md) y [`contracts/entity-storage.md`](contracts/entity-storage.md); su efecto en el modelo está en [`data-model.md`](data-model.md#13-precisión-de-permisos-kpis-moneda-baja-y-campañas-2026-11-27).
+
+## Validación del Catálogo comercial
+
+**Prerrequisitos**: dependencias instaladas con `npm install`. Ejecute `npm test`, `npm run lint` y `npm run format:check`; las tres órdenes deben terminar sin errores. Para la comprobación visual, inicie `npm run dev`.
+
+1. Inicie sesión como `gerente` y abra «Catálogo comercial» desde la barra lateral o `?view=catalog`. Confirme que aparecen los cuatro servicios semilla, las pestañas «Vigentes (4)» y «Archivados (0)» y el mismo tema claro/oscuro del resto del ERP (FR-126, SC-053).
+2. Cree un servicio con nombre, descripción, categoría, precio base `1250.50` y estado «Activo». Confirme que el código asignado es `SERV-005`, que el precio se muestra como `US$ 1250.50` y que no aparece un campo editable de código (FR-129, SC-053).
+3. Intente guardar un precio `-1`: debe aparecer exactamente `El precio base debe ser un número mayor o igual a cero.` y no debe escribirse el servicio (FR-129, SC-053).
+4. Edite el servicio creado, cambie el precio y guarde: el código debe seguir siendo `SERV-005`. Luego archíverlo y restáurelo desde «Archivados»: el servicio no se elimina, su `archivedAt` cambia y su estado «Activo»/«Inactivo» se conserva (FR-129, SC-053).
+5. Inicie sesión como `ventas` y abra `?view=catalog`: debe ver la tabla, pero no el formulario ni los botones «Editar», «Archivar» o «Restaurar» (FR-127, SC-054).
+6. Abra «Portal del Cliente» sin sesión, pestaña «Solicitar cotización». «Servicio de interés» debe ser un desplegable con solo los servicios activos no archivados; al elegir `SERV-001`, «Monto estimado (USD)» debe pasar automáticamente a `1500` y ser de solo lectura (FR-131, SC-054).
+7. Envie la cotización con consentimiento. En Marketing, la ficha del prospecto o el historial debe conservar `servicio_interes = Implementación ERP`, `servicio_codigo = SERV-001`, `monto_estimado = 1500` y `precio_aplicado_usd = 1500`. Vuelva al catálogo, cambie el precio de `SERV-001` y confirme que la cotización antigua conserva sus valores (FR-132, SC-054).
+8. Intente abrir `?view=catalog` como `marketing`, `atencion` o visitante: debe ver «Acceso denegado» o el inicio de sesión. Las llamadas directas a `createCatalogService()`, `updateCatalogService()`, `archiveCatalogService()` y `restoreCatalogService()` desde la consola deben rechazarse con `No tienes permiso para realizar esta acción` (FR-127, SC-054).
+
+La forma observable está en [`contracts/catalog.md`](contracts/catalog.md) y [`contracts/customer-portal.md`](contracts/customer-portal.md); su efecto en el modelo está en [`data-model.md`](data-model.md#14-catálogo-comercial-historia-de-usuario-26).

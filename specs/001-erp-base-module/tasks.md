@@ -10,7 +10,7 @@ description: 'Lista de tareas para la implementación del módulo base ERP'
 
 **Pruebas**: Se incluyen suites de prueba porque `spec.md` declara escenarios obligatorios y `quickstart.md` define validaciones ejecutables. Cada suite se escribe antes de la implementación correspondiente y debe fallar primero; se ejecuta con `npm test`.
 
-**Organización**: Las tareas se agrupan por historia de usuario en orden de prioridad: P1 (US1, US3, US4, US5, US7, US8, US14, US15, US22, US22d, US23, US24) y P2 (US2, US6, US9, US10, US11, US12, US13, US16, US17, US18, US19, US20, US21, US25). Las subhistorias (`US2a`–`US2d`, `US3a`–`US3b`, `US4a`–`US4c`, etc.) se etiquetan con su ID exacto cuando la tarea cubre una responsabilidad concreta.
+**Organización**: Las tareas se agrupan por historia de usuario en orden de prioridad: P1 (US1, US3, US4, US5, US7, US8, US14, US15, US22, US22d, US23, US24) y P2 (US2, US6, US9, US10, US11, US12, US13, US16, US17, US18, US19, US20, US21, US25, US26). Las subhistorias (`US2a`–`US2d`, `US3a`–`US3b`, `US4a`–`US4c`, etc.) se etiquetan con su ID exacto cuando la tarea cubre una responsabilidad concreta.
 
 **Reglas vigentes 2026-11-27**: acceso por botones sin usuario/contraseña/hash/bloqueo (FR-110); ficha rápida de solo lectura desde «Buscar» y «Clientes» (FR-111); «Abrir Ticket» y alertas naranja/azul en la tabla de clientes (FR-112); motivo obligatorio para `Cerrado perdido` solo en prospectos (FR-113); baja definitiva sin cascada con `EntityHasRecordsError` (FR-003, FR-009, FR-103); panel en línea de ticket sin `?view=ticket-form`, `window.open` ni listener `storage` (FR-104); dos pestañas públicas en `?view=client-portal` (FR-114); cotización con consentimiento que crea prospecto y documento (FR-115); búsqueda de cliente sin coincidencia sin mutar registros (FR-116); tarjeta de acceso con color de acento, fallback y enlace discreto al portal (FR-117, SC-044, SC-045).
 
@@ -183,7 +183,7 @@ description: 'Lista de tareas para la implementación del módulo base ERP'
 
 **Goal**: Navegación filtrada por rango, iconos SVG uniformes y diseño responsive.
 
-**Independent Test**: En `tests/integration/shell.test.js`, verificar cinco botones SVG, resaltado activo, colapso en 640 px y bloqueo de rutas no permitidas.
+**Independent Test**: En `tests/integration/shell.test.js`, verificar los botones SVG de la barra lateral, resaltado activo, colapso en 640 px y bloqueo de rutas no permitidas.
 
 - [x] T065 [P] [US14a] Crear `tests/integration/shell.test.js` para navegación por rango y confirmación al salir con cambios.
 - [x] T066 [P] [US14b] Crear `tests/integration/navigation-icons.test.js` para cinco iconos SVG monocromáticos y nombres accesibles.
@@ -688,6 +688,31 @@ description: 'Lista de tareas para la implementación del módulo base ERP'
 
 ---
 
+## Phase 34: User Story 26 - Catálogo comercial y cotizaciones con precio histórico (Priority: P2)
+
+**Purpose**: Administrar servicios con precios base y estados, mostrarlos a Ventas sin edición y hacer que el Portal del Cliente calcule y congele el precio de la cotización.
+
+- [x] T295 [P] [US26] Crear `tests/unit/catalog.test.js` para constantes, código único, filtros activos, validación de precio y formato USD (FR-129, FR-131, SC-053).
+- [x] T296 [P] [US26] Crear `tests/integration/catalog-storage.test.js` para CRUD, archivado/restauración, lectura pública y denegación a Ventas (FR-127, FR-129, SC-054).
+- [x] T297 [P] [US26] Crear `tests/integration/catalog.test.js` para la vista de Gerencia, el error exacto de precio, archivar/restaurar y la vista de solo lectura de Ventas (FR-126 a FR-129, SC-053, SC-054).
+- [x] T298 [P] [US26] Actualizar `tests/unit/permissions.test.js` con `catalog:view`/`catalog:manage` en el catálogo canónico y los casos por rango (FR-094, FR-127).
+- [x] T299 [P] [US26] Actualizar `tests/integration/shell.test.js`, `tests/integration/marketing-navigation.test.js`, `tests/integration/navigation-by-rank.test.js`, `tests/integration/postventa-view.test.js` y `tests/integration/workspace-shell.test.js` para seis entradas de navegación, el orden `catalog` y la etiqueta accesible «Catálogo comercial» (FR-126, SC-053).
+- [x] T300 [P] [US26] Actualizar `tests/integration/client-portal.test.js` para el desplegable por código, el monto automático de solo lectura y el snapshot `servicio_codigo`/`precio_aplicado_usd` (FR-131, FR-132, SC-054).
+- [x] T301 [US26] Crear `src/utils/catalog.js` con clave `erp_catalog_services`, estados, semilla, configuración, validación, generación de código y formato de precio (FR-125, FR-129, FR-130).
+- [x] T302 [US26] Añadir el bloque `catalog` y los campos ocultos `servicio_codigo`/`precio_aplicado_usd` en `src/module-config.js` sin alterar formularios existentes (FR-025, FR-130).
+- [x] T303 [US26] Añadir `catalog:view`/`catalog:manage` y `VIEW_ACTIONS.catalog` en `src/auth/permissions.js`, dando consulta a N2 y gestión a N4 (FR-094, FR-127).
+- [x] T304 [US26] Implementar persistencia y CRUD del catálogo en `src/storage.js`, con lectura pública filtrada y denegación exacta en llamadas directas (FR-095, FR-127, FR-129, FR-131).
+- [x] T305 [US26] Añadir la sexta entrada «Catálogo comercial» en `src/components/shell.js` reutilizando SVG y clases existentes (FR-126, SC-053).
+- [x] T306 [US26] Crear `src/components/catalog.js` con pestañas «Vigentes»/«Archivados», tabla, formulario de Gerencia y nota de solo consulta para Ventas (FR-128, SC-053, SC-054).
+- [x] T307 [US26] Cablear en `src/app.js` la ruta `?view=catalog`, el estado del catálogo, eventos, confirmación de cambios sin guardar y protección de controles por rango (FR-022, FR-097, FR-126 a FR-129).
+- [x] T308 [US26] Convertir «Servicio de interés» en desplegable en `src/components/client-portal.js`, calcular el monto en `change` y validar/resolver el servicio de forma autoritativa en `handlePortalQuoteSubmit()` (FR-114, FR-131, FR-132).
+- [x] T309 [US26] Alinear `spec.md`, `data-model.md`, `contracts/auth.md`, `contracts/customer-portal.md`, `contracts/entity-storage.md`, `contracts/catalog.md`, `plan.md` y `quickstart.md` con US26, FR-126 a FR-132 y SC-053/SC-054 (FR-126 a FR-132).
+- [x] T310 [US26] Ejecutar `npm test`, `npm run lint`, `npm run format:check` y `npm run build`, corregir fallos y marcar la tarea como completada.
+
+**Checkpoint**: US26 es funcional y verificable de forma aislada; el catálogo respeta permisos, archiva sin borrar y el portal conserva precios históricos.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -700,7 +725,8 @@ description: 'Lista de tareas para la implementación del módulo base ERP'
 - **Polish previo (Phase 30)**: Depende de Phase 29 y de la verificación de regresión de todo el módulo; ya está completado.
 - **User Story 15b (Phase 31)**: Depende de Foundational y de las convenciones ya completas de `US15`, `US16d` y `US25`; es el MVP del incremento y bloquea Phase 32 porque T282 reutiliza `src/utils/dashboard-charts.js` tras T278.
 - **User Story 14b (Phase 32)**: Depende de Phase 31, especialmente de T278, para actualizar el tema sobre datos e instancias ya montadas con registros reales.
-- **Polish del incremento actual (Phase 33)**: Depende de Phase 31 y Phase 32; incluye ortografía visible, documentación y quality gates.
+- **Polish anterior (Phase 33)**: Depende de Phase 31 y Phase 32; incluye ortografía visible, documentación y quality gates; ya está completado.
+- **User Story 26 (Phase 34)**: Depende de Foundational, de la matriz de permisos de US23 y del flujo público de US22d; reutiliza `createProspectFromCapture()`/`addDocument()` sin modificar la pestaña de soporte.
 
 ### User Story Dependencies
 
@@ -716,7 +742,8 @@ description: 'Lista de tareas para la implementación del módulo base ERP'
 - **US16–US21 (P2)**: Dependen de configuración Marketing y permisos; US21 depende de US20 y US16.
 - **US25 (P2)**: Depende de US4, US11 y US23 para tickets, permisos y preselección.
 - **US15b (P1, incremento actual)**: Depende de US15 para las cinco tarjetas canónicas, de US16d para el embudo compartido y de US25 para el discriminador `ticket: true`; introduce `dashboard-chart-data.js` sin nuevos permisos ni persistencia.
-- **US14b (P1, incremento actual)**: Depende de US15b porque el cambio de tema debe mutar gráficos montados con datos reales; conserva `erp_theme` y el botón accesible ya existentes.
+- **US14b (P1, incremento anterior)**: Depende de US15b porque el cambio de tema debe mutar gráficos montados con datos reales; conserva `erp_theme` y el botón accesible ya existentes.
+- **US26 (P2, incremento actual)**: Depende de US5 para configuración, US22d para el portal y US23 para la matriz; añade `catalog:*` sin tocar `postventa:*` ni el consentimiento de FR-115.
 
 ### Within Each User Story
 
@@ -847,3 +874,6 @@ Task: "T278 [US15b] Montar Chart.js con datos reales en src/utils/dashboard-char
 - No reintroducir `src/mockData.js` como fuente de los gráficos ni series de ejemplo en estados vacíos.
 - No renombrar variables, funciones, clases CSS, rutas, IDs ni claves de objetos al corregir ortografía visible; `en negociacion` sigue siendo el valor persistido.
 - El cambio de tema usa `chart.update('none')` y conserva `erp_theme`; no destruye ni vuelve a montar los gráficos en `toggle-theme`.
+- El catálogo archiva sin eliminar: `archivedAt` es independiente de `status` y nunca se usa borrado físico de servicios.
+- El portal calcula el monto desde `basePriceUsd` pero guarda un snapshot; el precio histórico de una cotización no se reescribe.
+- El visitante no recibe `catalog:view`: `getPublicCatalogServices()` es una lectura pública filtrada, no una acción de la matriz.

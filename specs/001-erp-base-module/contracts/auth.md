@@ -2,7 +2,7 @@
 
 ## Propósito
 
-Definir la forma de los datos y las operaciones de la autenticación local en modo demostración, la sesión persistente y la matriz única de permisos (FR-094 a FR-102, US22, US23), incluidas las acciones de Postventa de US25, el acceso por botones de FR-110 y la tarjeta de acceso con enlace al Portal del Cliente de FR-114 a FR-117. La fuente funcional es [`../spec.md`](../spec.md); el modelo resumido está en [`../data-model.md`](../data-model.md#8-autenticación-sesión-y-permisos). No se introduce backend ni dependencia nueva; no se captura contraseña ni se bloquea por intentos fallidos.
+Definir la forma de los datos y las operaciones de la autenticación local en modo demostración, la sesión persistente y la matriz única de permisos (FR-094 a FR-102, US22, US23), incluidas las acciones de Postventa de US25, las acciones del catálogo de US26, el acceso por botones de FR-110 y la tarjeta de acceso con enlace al Portal del Cliente de FR-114 a FR-117. La fuente funcional es [`../spec.md`](../spec.md); el modelo resumido está en [`../data-model.md`](../data-model.md#8-autenticación-sesión-y-permisos). No se introduce backend ni dependencia nueva; no se captura contraseña ni se bloquea por intentos fallidos.
 
 ## Almacenamiento
 
@@ -44,7 +44,7 @@ Objeto único con `userId`, `issuedAt`, `lastActivityAt` y `expiresAt`. No conti
 
 ### Catálogo canónico de acciones
 
-Este contrato replica el «Catálogo canónico de acciones» de `spec.md` sin introducir identificadores adicionales: `panel:view`, `search:view`, `entity:view_any`, `entity:view_own`, `entity:create`, `entity:edit_any`, `entity:edit_own`, `entity:delete`, `document:create`, `document:read`, `document:edit_any`, `document:edit_own`, `document:transition_own`, `document:delete`, `summary:view_all`, `summary:view_own`, `marketing:view`, `marketing:manage`, `team:view_all`, `team:view_own`, `team:manage`, `chat:view`, `chat:answer`, `chat:create_query`, `campaign:create`, `campaign:view`, `campaign:edit_own`, `campaign:stop_own`, `campaign:stop_any`, `postventa:view`, `postventa:view_own`, `postventa:create`, `postventa:transition`, `users:manage`, `permissions:view` y `permissions:edit`.
+Este contrato replica el «Catálogo canónico de acciones» de `spec.md` sin introducir identificadores adicionales: `panel:view`, `search:view`, `entity:view_any`, `entity:view_own`, `entity:create`, `entity:edit_any`, `entity:edit_own`, `entity:delete`, `document:create`, `document:read`, `document:edit_any`, `document:edit_own`, `document:transition_own`, `document:delete`, `summary:view_all`, `summary:view_own`, `marketing:view`, `marketing:manage`, `team:view_all`, `team:view_own`, `team:manage`, `chat:view`, `chat:answer`, `chat:create_query`, `campaign:create`, `campaign:view`, `campaign:edit_own`, `campaign:stop_own`, `campaign:stop_any`, `postventa:view`, `postventa:view_own`, `postventa:create`, `postventa:transition`, `catalog:view`, `catalog:manage`, `users:manage`, `permissions:view` y `permissions:edit`.
 
 | Acción                                                                       | N4  | N3                                        | N2                 | N1  | Visitante                               |
 | ---------------------------------------------------------------------------- | --- | ----------------------------------------- | ------------------ | --- | --------------------------------------- |
@@ -65,10 +65,14 @@ Este contrato replica el «Catálogo canónico de acciones» de `spec.md` sin in
 | `campaign:stop_any`                                                          | Sí  | No                                        | No                 | No  | No                                      |
 | `postventa:view`, `postventa:create`, `postventa:transition`                 | Sí  | No                                        | No                 | Sí  | No                                      |
 | `postventa:view_own`                                                         | Sí  | No                                        | Solo con `ownerId` | No  | No                                      |
+| `catalog:view`                                                               | Sí  | No                                        | Sí                 | No  | No                                      |
+| `catalog:manage`                                                             | Sí  | No                                        | No                 | No  | No                                      |
 | `users:manage`, `permissions:view`                                           | Sí  | No                                        | No                 | No  | No                                      |
 | `permissions:edit`                                                           | No  | No                                        | No                 | No  | No                                      |
 
 Nota inmediata (2026-11-27): Nivel 3 crea, edita y elimina solo interacciones de redes de cualquier prospecto o cliente, y responde «Dudas y consultas» con `chat:answer`. No crea, edita, elimina ni cambia el estado de documentos de venta, otros documentos comerciales ni tickets. La restricción se aplica con `context.documentType = 'social'`, derivado del tipo de documento declarado y no de un permiso nuevo. `entity:edit_any` y `entity:delete` siguen denegados para N3.
+
+Nota del catálogo (US26): `catalog:view` permite abrir `?view=catalog` y consultar la tabla; `catalog:manage` habilita alta, edición, archivo y restauración. Ventas tiene solo la primera acción y no ve formularios ni botones de gestión; Gerencia tiene ambas. La lectura pública `getPublicCatalogServices()` no usa la matriz porque solo filtra servicios activos para el portal, pero no concede acceso interno ni `catalog:view` al visitante (FR-127, FR-131). El detalle observable está en [`catalog.md`](catalog.md).
 
 `ownerId` identifica al usuario asignado, al creador de la campaña, al integrante vinculado o al ejecutivo a cargo del cliente en `postventa:view_own`; `campaignOwnerId` identifica al creador de la campaña. Las acciones con sufijo `_own` fallan si falta el contexto o si el usuario autenticado no coincide. Toda acción no listada se deniega por defecto. La captura pública de FR-069, los mensajes del chat de FR-084 y las dos pestañas del Portal del Cliente de FR-114 son rutas públicas con validación propia, no acciones de la matriz interactiva; el visitante no recibe `postventa:create` por crear tickets desde el portal.
 
@@ -119,7 +123,7 @@ Nota inmediata (2026-11-27): Nivel 3 crea, edita y elimina solo interacciones de
 ## Integración
 
 - `app.js`: decide entre vista de login, rutas públicas y marco ERP; pasa el usuario resuelto a los componentes.
-- `shell.js`: filtra `NAV_ITEMS` y acciones rápidas con la matriz, mostrando «Postventa» como quinta opción solo para N1, N2 y N4; muestra el menú del usuario con «Cerrar sesión» y, solo para N4, «Gestionar usuarios».
+- `shell.js`: filtra `NAV_ITEMS` y acciones rápidas con la matriz, mostrando «Postventa» como quinta opción solo para N1, N2 y N4 y «Catálogo comercial» como sexta opción solo para N2 y N4; muestra el menú del usuario con «Cerrar sesión» y, solo para N4, «Gestionar usuarios».
 - `dashboard.js`: filtra sus acciones rápidas según la matriz.
 - `storage.js`: valida permisos antes de crear, editar, eliminar o cambiar estados, incluidas las escrituras directas de listas; `createTicketDocument()`, `changeTicketStatus()` y `listTicketDocuments()` usan las acciones `postventa:*`.
 - `module-config.js` / formularios: el campo `ejecutivo_asignado` se puebla con usuarios activos válidos en lugar de texto libre.

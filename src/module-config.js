@@ -12,6 +12,11 @@ import {
   normalizePostventaConfig,
   validatePostventaConfig,
 } from './utils/postventa.js';
+import {
+  DEFAULT_CATALOG_CONFIG,
+  normalizeCatalogConfig,
+  validateCatalogConfig,
+} from './utils/catalog.js';
 
 //
 // PERFIL ACTIVO: CRM Comercial (sesión 2026-11-16)
@@ -65,6 +70,8 @@ export const MODULE_CONFIG = {
       { key: 'importe', type: 'number', label: 'Importe (USD)' },
       { key: 'servicio_interes', type: 'text', label: 'Servicio de interés' },
       { key: 'monto_estimado', type: 'number', label: 'Monto estimado' },
+      { key: 'servicio_codigo', type: 'text', label: 'Código del servicio' },
+      { key: 'precio_aplicado_usd', type: 'number', label: 'Precio aplicado (USD)' },
       { key: 'automation_key', type: 'text', label: 'Clave de automatización' },
       {
         key: 'plataforma',
@@ -152,6 +159,7 @@ export const MODULE_CONFIG = {
     },
   },
   postventa: DEFAULT_POSTVENTA_CONFIG,
+  catalog: DEFAULT_CATALOG_CONFIG,
   theme: {
     accentColor: '#1D4ED8',
   },
@@ -269,6 +277,8 @@ export const MODULE_CONFIG = {
       canal: { hidden: true, searchable: false },
       mensaje: { hidden: true, searchable: false },
       respuesta: { hidden: true, searchable: false },
+      servicio_codigo: { hidden: true, searchable: false },
+      precio_aplicado_usd: { hidden: true, searchable: false },
     },
   },
   detailPolicy: {
@@ -326,6 +336,7 @@ export const DEFAULT_CONFIG = {
   marketing: null,
   documentRules: null,
   postventa: DEFAULT_POSTVENTA_CONFIG,
+  catalog: DEFAULT_CATALOG_CONFIG,
   theme: { accentColor: null },
   entityDate: null,
   fieldRules: { entity: {}, document: {} },
@@ -579,6 +590,7 @@ export function validateConfig(raw) {
   if (raw.detailPolicy !== undefined) validateDetailPolicy(raw.detailPolicy, errors);
   if (raw.marketing !== undefined) validateMarketingConfig(raw.marketing, errors);
   if (raw.postventa !== undefined) validatePostventaConfig(raw.postventa, errors);
+  if (raw.catalog !== undefined) validateCatalogConfig(raw.catalog, errors);
 
   if (raw.statusLifecycle !== undefined && raw.statusLifecycle !== null) {
     const lifecycle = raw.statusLifecycle;
@@ -654,6 +666,7 @@ export function loadModuleConfig(rawConfig = MODULE_CONFIG) {
     postventa: rawConfig.postventa
       ? normalizePostventaConfig(rawConfig.postventa)
       : DEFAULT_CONFIG.postventa,
+    catalog: normalizeCatalogConfig(rawConfig.catalog),
     theme: {
       ...DEFAULT_CONFIG.theme,
       ...(rawConfig.theme || {}),
@@ -714,6 +727,7 @@ export function normalizeConfig(rawConfig) {
     marketing: rawConfig.marketing ?? null,
     documentRules: rawConfig.documentRules ?? null,
     postventa: rawConfig.postventa ?? DEFAULT_CONFIG.postventa,
+    catalog: rawConfig.catalog ?? DEFAULT_CONFIG.catalog,
     theme: isPlainObject(rawConfig.theme)
       ? rawConfig.theme
       : rawConfig.theme === undefined
@@ -739,6 +753,7 @@ export function normalizeConfig(rawConfig) {
       postventa: candidate.postventa
         ? normalizePostventaConfig(candidate.postventa)
         : DEFAULT_CONFIG.postventa,
+      catalog: normalizeCatalogConfig(candidate.catalog),
       theme: {
         ...DEFAULT_CONFIG.theme,
         ...candidate.theme,

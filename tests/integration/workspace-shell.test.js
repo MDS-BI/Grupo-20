@@ -46,15 +46,16 @@ describe('Marco de espacio de trabajo ERP con marca (T043/T045)', () => {
     }
   });
 
-  it('ofrece cinco botones laterales en el orden acordado sin Clientes ni Interacciones', () => {
+  it('ofrece seis botones laterales en el orden acordado sin Clientes ni Interacciones', () => {
     const views = Array.from(document.querySelectorAll('.sidebar-button')).map(
       (button) => button.dataset.view
     );
-    expect(views).toEqual(['dashboard', 'search', 'summary', 'marketing', 'postventa']);
+    expect(views).toEqual(['dashboard', 'search', 'summary', 'marketing', 'postventa', 'catalog']);
     expect(document.querySelector('#nav-entities')).toBeNull();
     expect(document.querySelector('#nav-documents')).toBeNull();
     expect(document.querySelector('#nav-marketing')).toBeTruthy();
     expect(document.querySelector('#nav-postventa')).toBeTruthy();
+    expect(document.querySelector('#nav-catalog')).toBeTruthy();
     expect(document.querySelector('.sidebar').textContent).not.toContain('Clientes');
     expect(document.querySelector('.sidebar').textContent).not.toContain('Interacciones');
   });
@@ -69,9 +70,9 @@ describe('Marco de espacio de trabajo ERP con marca (T043/T045)', () => {
     expect(document.querySelector('#nav-marketing').getAttribute('aria-label')).toBe('Marketing');
   });
 
-  it('usa iconos SVG monocromáticos de trazo uniforme en los cinco botones laterales', () => {
+  it('usa iconos SVG monocromáticos de trazo uniforme en los seis botones laterales', () => {
     const buttons = [...document.querySelectorAll('.sidebar-button')];
-    expect(buttons).toHaveLength(5);
+    expect(buttons).toHaveLength(6);
     for (const button of buttons) {
       const icon = button.querySelector('.sidebar-icon svg');
       expect(icon, `Falta SVG en ${button.dataset.view}`).toBeTruthy();
@@ -106,11 +107,11 @@ describe('Marco de espacio de trabajo ERP con marca (T043/T045)', () => {
       .getElementById('entity-form')
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-    for (const view of ['dashboard', 'search', 'summary', 'marketing', 'postventa']) {
+    for (const view of ['dashboard', 'search', 'summary', 'marketing', 'postventa', 'catalog']) {
       document.querySelector(`[data-action="navigate"][data-view="${view}"]`).click();
     }
     expect(localStorage.getItem('erp_entities')).toContain('Acme');
-    expect(document.querySelectorAll('.sidebar-button')).toHaveLength(5);
+    expect(document.querySelectorAll('.sidebar-button')).toHaveLength(6);
   });
 
   it('conserva los enlaces profundos a las vistas de gestión retiradas del menú', () => {

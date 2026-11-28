@@ -25,6 +25,12 @@ import {
   createTicketDocument,
   createPortalTicketDocument,
   changeTicketStatus,
+  listCatalogServices,
+  getPublicCatalogServices,
+  createCatalogService,
+  updateCatalogService,
+  archiveCatalogService,
+  restoreCatalogService,
   ValidationError,
 } from './storage.js';
 import { renderShellHtml } from './components/shell.js';
@@ -54,6 +60,7 @@ import { renderClientPortalHtml, collectPortalFormData } from './components/clie
 import { renderMarketingHtml } from './components/marketing.js';
 import { renderPostventaHtml } from './components/postventa.js';
 import { renderTicketFormHtml } from './components/ticket-form.js';
+import { renderCatalogHtml } from './components/catalog.js';
 import { isTicket } from './utils/postventa.js';
 import { renderMarketingChatHtml } from './components/marketing-chat.js';
 import { computeDashboardStats, computeMarketingStats } from './utils/marketing-stats.js';
@@ -94,6 +101,7 @@ import { collectUserData, RANK_OPTIONS, renderUsersAdminHtml } from './component
 
 const ROUTE_VIEWS = new Set([
   'capture',
+  'catalog',
   'client-portal',
   'marketing',
   'postventa',
@@ -104,6 +112,7 @@ const ROUTE_VIEWS = new Set([
 const VIEW_ROUTES = {
   dashboard: '',
   capture: 'capture',
+  catalog: 'catalog',
   'client-portal': 'client-portal',
   marketing: 'marketing',
   postventa: 'postventa',
@@ -321,6 +330,11 @@ export function initApp(rootEl = null, options = {}) {
     portalDrafts: { quote: {}, support: {} },
     portalErrors: {},
     portalConfirmation: '',
+    catalogServices: [],
+    catalogStatusFilter: 'active',
+    editingCatalogId: null,
+    catalogValues: {},
+    catalogErrors: {},
     marketingConfig: { salesTeams: [], faq: [], campaigns: [] },
     marketingSection: 'team',
     teamFormValues: {},
@@ -360,6 +374,11 @@ export function initApp(rootEl = null, options = {}) {
     state.entities = loadEntities();
     state.documents = loadDocuments();
     state.marketingConfig = loadMarketingConfig();
+    if (!state.authEnabled || can(state.role, 'catalog:view')) {
+      state.catalogServices = listCatalogServices();
+    } else {
+      state.catalogServices = [];
+    }
   }
 
   function refreshAuth({ touch = true } = {}) {
@@ -627,6 +646,13 @@ export function initApp(rootEl = null, options = {}) {
       rootEl
         .querySelectorAll(
           '#team-form, #team-member-form, [data-action="edit-team"], [data-action="delete-team"], [data-action="cancel-team-edit"], [data-action="edit-member"], [data-action="delete-member"], [data-action="cancel-member-edit"]'
+        )
+        .forEach((el) => el.remove());
+    }
+    if (!can(state.role, 'catalog:manage')) {
+      rootEl
+        .querySelectorAll(
+          '#catalog-form, [data-action="edit-catalog-service"], [data-action="archive-catalog-service"], [data-action="restore-catalog-service"]'
         )
         .forEach((el) => el.remove());
     }
@@ -945,6 +971,31 @@ export function initApp(rootEl = null, options = {}) {
     return renderUsersAdminHtml({ users, error: state.usersAdminError, editing });
   }
 
+  function renderCatalogView() {
+    const canManage = uiCan('catalog:manage');
+    const editing =
+      canManage && state.editingCatalogId
+        ? state.catalogServices.find((service) => service.id === state.editingCatalogId) || null
+        : null;
+    const baseValues = editing || {
+      name: '',
+      description: '',
+      category: state.config.catalog?.categories?.[0] || '',
+      basePriceUsd: '',
+      status: 'Activo',
+      code: '',
+    };
+    return renderCatalogHtml({
+      services: state.catalogServices,
+      statusFilter: state.catalogStatusFilter,
+      canManage,
+      editing,
+      values: { ...baseValues, ...(state.catalogValues || {}) },
+      errors: state.catalogErrors,
+      config: state.config,
+    });
+  }
+
   function portalConfigForQuote(config) {
     const entityRules = config?.fieldRules?.entity || {};
     return {
@@ -984,7 +1035,7 @@ export function initApp(rootEl = null, options = {}) {
     const values =
       tab === 'support'
         ? { ...draft, categories: state.config.postventa?.categoryOptions || [] }
-        : draft;
+        : { ...draft, serviceOptions: getPublicCatalogServices() };
     return renderClientPortalHtml({
       tab,
       values,
@@ -997,19 +1048,32 @@ export function initApp(rootEl = null, options = {}) {
     return err?.errors?._form || err?.message || MESSAGES.required;
   }
 
+  function updatePortalEstimate(selectEl) {
+    const form = selectEl.closest('#portal-quote-form');
+    if (!form) return;
+    const priceInput = form.querySelector('[name="monto_estimado"]');
+    if (!priceInput) return;
+    const service = getPublicCatalogServices().find(
+      (candidate) => candidate.code === selectEl.value
+    );
+    priceInput.value = service ? String(service.basePriceUsd) : '';
+    state.portalDrafts.quote = {
+      ...state.portalDrafts.quote,
+      servicio_interes: selectEl.value,
+      monto_estimado: priceInput.value,
+    };
+  }
+
   function handlePortalQuoteSubmit(formEl) {
     const values = collectPortalFormData(formEl);
     state.portalDrafts.quote = values;
-    const requiredKeys = [
-      'name',
-      'empresa',
-      'correo',
-      'telefono',
-      'servicio_interes',
-      'monto_estimado',
-    ];
+    const requiredKeys = ['name', 'empresa', 'correo', 'telefono', 'servicio_interes'];
+    const service = getPublicCatalogServices().find(
+      (candidate) => candidate.code === values.servicio_interes
+    );
     if (
       requiredKeys.some((key) => !String(values[key] ?? '').trim()) ||
+      !service ||
       values.consentimiento !== true
     ) {
       state.portalErrors = { _form: MESSAGES.required };
@@ -1017,6 +1081,7 @@ export function initApp(rootEl = null, options = {}) {
       render();
       return;
     }
+    const appliedPrice = Number(service.basePriceUsd);
     const previousConfig = state.config;
     const portalConfig = portalConfigForQuote(previousConfig);
     try {
@@ -1040,8 +1105,10 @@ export function initApp(rootEl = null, options = {}) {
             previousConfig.statusLifecycle?.initialStatus ||
             'pendiente',
           notes: '',
-          servicio_interes: values.servicio_interes,
-          monto_estimado: Number(values.monto_estimado),
+          servicio_interes: service.name,
+          servicio_codigo: service.code,
+          monto_estimado: appliedPrice,
+          precio_aplicado_usd: appliedPrice,
         },
         {
           customFieldDefs: previousConfig.customFields?.document,
@@ -1099,6 +1166,8 @@ export function initApp(rootEl = null, options = {}) {
         return renderMarketingView();
       case 'postventa':
         return renderPostventaView();
+      case 'catalog':
+        return renderCatalogView();
       case 'capture':
         return `${renderCaptureFormHtml(state.config, state.captureValues, state.captureErrors, state.captureSubmitted)}${
           state.config.marketing
@@ -1246,6 +1315,7 @@ export function initApp(rootEl = null, options = {}) {
 
   function hasUnsavedChanges() {
     if (state.ticketFormOpen) return isTicketFormDirty();
+    if (state.view === 'catalog') return isCatalogFormDirty();
     if (state.view !== 'manage') return false;
     if (state.manageTab === 'entity') {
       const editing = state.editingEntityId
@@ -1535,6 +1605,73 @@ export function initApp(rootEl = null, options = {}) {
     render();
   }
 
+  function resetCatalogForm() {
+    state.editingCatalogId = null;
+    state.catalogValues = {};
+    state.catalogErrors = {};
+  }
+
+  function isCatalogFormDirty() {
+    const form = rootEl.querySelector('#catalog-form');
+    if (!form || !uiCan('catalog:manage')) return false;
+    const current = { ...formValues(form), ...(state.catalogValues || {}) };
+    const editing = state.catalogServices.find((service) => service.id === state.editingCatalogId);
+    const baseline = editing || {
+      name: '',
+      description: '',
+      category: state.config.catalog?.categories?.[0] || '',
+      basePriceUsd: '',
+      status: 'Activo',
+    };
+    return Object.keys(baseline).some(
+      (key) => String(current[key] ?? '') !== String(baseline[key] ?? '')
+    );
+  }
+
+  function onCatalogSubmit(formEl) {
+    const values = formValues(formEl);
+    try {
+      if (state.editingCatalogId) {
+        updateCatalogService(state.editingCatalogId, values);
+      } else {
+        createCatalogService(values);
+      }
+      resetCatalogForm();
+      refreshData();
+      render();
+    } catch (err) {
+      if (err?.message === MESSAGES.permissionDenied) return showPermissionDenied();
+      if (!(err instanceof ValidationError)) throw err;
+      state.catalogErrors = err.errors;
+      state.catalogValues = values;
+      render();
+    }
+  }
+
+  function onArchiveCatalogService(id) {
+    try {
+      archiveCatalogService(id);
+      if (state.editingCatalogId === id) resetCatalogForm();
+      refreshData();
+      render();
+    } catch (err) {
+      if (err?.message === MESSAGES.permissionDenied) return showPermissionDenied();
+      throw err;
+    }
+  }
+
+  function onRestoreCatalogService(id) {
+    try {
+      restoreCatalogService(id);
+      if (state.editingCatalogId === id) resetCatalogForm();
+      refreshData();
+      render();
+    } catch (err) {
+      if (err?.message === MESSAGES.permissionDenied) return showPermissionDenied();
+      throw err;
+    }
+  }
+
   function formValues(formEl) {
     return Object.fromEntries(new FormData(formEl).entries());
   }
@@ -1731,6 +1868,34 @@ export function initApp(rootEl = null, options = {}) {
         render();
         break;
       }
+      case 'catalog-status-filter':
+        state.catalogStatusFilter = target.dataset.status === 'archived' ? 'archived' : 'active';
+        render();
+        break;
+      case 'edit-catalog-service': {
+        if (!uiCan('catalog:manage')) {
+          showPermissionDenied();
+          break;
+        }
+        if (hasUnsavedChanges() && !confirmDiscardChanges()) break;
+        const service = state.catalogServices.find((item) => item.id === target.dataset.id);
+        if (!service) break;
+        state.editingCatalogId = service.id;
+        state.catalogValues = { ...service };
+        state.catalogErrors = {};
+        render();
+        break;
+      }
+      case 'cancel-catalog-form':
+        resetCatalogForm();
+        render();
+        break;
+      case 'archive-catalog-service':
+        onArchiveCatalogService(target.dataset.id);
+        break;
+      case 'restore-catalog-service':
+        onRestoreCatalogService(target.dataset.id);
+        break;
       case 'open-client-quick-view':
         state.quickViewEntityId = target.dataset.entityId;
         render();
@@ -2050,6 +2215,9 @@ export function initApp(rootEl = null, options = {}) {
     } else if (event.target.id === 'user-form') {
       event.preventDefault();
       handleUserSubmit(event.target);
+    } else if (event.target.id === 'catalog-form') {
+      event.preventDefault();
+      onCatalogSubmit(event.target);
     }
   }
 
@@ -2105,6 +2273,10 @@ export function initApp(rootEl = null, options = {}) {
 
   function handleChange(event) {
     rememberPortalDraft(event);
+    if (event.target.name === 'servicio_interes' && event.target.closest?.('#portal-quote-form')) {
+      updatePortalEstimate(event.target);
+      return;
+    }
     if (event.target.dataset?.action === 'ticket-status-change') {
       onTicketStatusChange(event.target);
       return;

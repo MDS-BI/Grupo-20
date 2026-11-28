@@ -48,12 +48,14 @@ describe('Vista de Postventa y ruta relativa (T198)', () => {
       'summary',
       'marketing',
       'postventa',
+      'catalog',
     ]);
     mount();
     const buttons = [...document.querySelectorAll('.sidebar-button')];
-    expect(buttons).toHaveLength(5);
+    expect(buttons).toHaveLength(6);
     expect(buttons[4].dataset.view).toBe('postventa');
     expect(buttons[4].textContent).toContain('Postventa');
+    expect(buttons[5].dataset.view).toBe('catalog');
   });
 
   it('resuelve ?view=postventa en carga, Back/Forward y resalta la opción activa', async () => {

@@ -35,6 +35,8 @@ const CANONICAL_ACTIONS = [
   'campaign:edit_own',
   'campaign:stop_own',
   'campaign:stop_any',
+  'catalog:view',
+  'catalog:manage',
   'users:manage',
   'permissions:view',
   'permissions:edit',
@@ -125,6 +127,16 @@ const PERMISSION_CASES = [
   ],
   [
     'campaign:stop_any',
+    {},
+    { n4_manager: true, n3_marketing: false, n2_sales: false, n1_support: false, visitor: false },
+  ],
+  [
+    'catalog:view',
+    {},
+    { n4_manager: true, n3_marketing: false, n2_sales: true, n1_support: false, visitor: false },
+  ],
+  [
+    'catalog:manage',
     {},
     { n4_manager: true, n3_marketing: false, n2_sales: false, n1_support: false, visitor: false },
   ],

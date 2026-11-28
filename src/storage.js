@@ -17,12 +17,22 @@ import { runAutomationRules } from './utils/marketing-automation.js';
 import { normalizeMarketingConfig } from './utils/marketing-config.js';
 import { DEFAULT_POSTVENTA_CONFIG, isTicket, validateTicketValues } from './utils/postventa.js';
 import { lostReasonKey, validateLostReason } from './utils/lost-reason.js';
+import {
+  CATALOG_STORAGE_KEY,
+  DEFAULT_CATALOG_CONFIG,
+  DEFAULT_CATALOG_SERVICES,
+  activeCatalogServices,
+  generateCatalogCode,
+  normalizeCatalogService,
+  validateCatalogService,
+} from './utils/catalog.js';
 import { getCurrentUser, listUsers, resolveExecutive } from './auth.js';
 import { assertPermission, can } from './auth/permissions.js';
 
 const ENTITIES_KEY = 'erp_entities';
 const DOCUMENTS_KEY = 'erp_documents';
 const MARKETING_CONFIG_KEY = 'erp_marketing_config';
+const CATALOG_KEY = CATALOG_STORAGE_KEY;
 
 export class ValidationError extends Error {
   constructor(errors) {
@@ -216,6 +226,126 @@ function sanitizeSalesTeamUsers(value) {
 export function saveMarketingConfig(value) {
   authorize('marketing:manage');
   writeJson(MARKETING_CONFIG_KEY, sanitizeSalesTeamUsers(value));
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo comercial
+// ---------------------------------------------------------------------------
+
+function defaultCatalogServices() {
+  return DEFAULT_CATALOG_SERVICES.map((service) => ({ ...service }));
+}
+
+export function loadCatalogServices() {
+  let raw;
+  try {
+    raw = localStorage.getItem(CATALOG_KEY);
+  } catch {
+    return defaultCatalogServices();
+  }
+  if (raw === null || raw === undefined) return defaultCatalogServices();
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return defaultCatalogServices();
+  }
+  if (!Array.isArray(parsed)) return defaultCatalogServices();
+  return parsed
+    .map(normalizeCatalogService)
+    .filter((service) => service && service.id && service.code);
+}
+
+function writeCatalogServices(services) {
+  writeJson(CATALOG_KEY, services);
+}
+
+export function listCatalogServices() {
+  authorize('catalog:view');
+  return loadCatalogServices();
+}
+
+export function getPublicCatalogServices() {
+  return activeCatalogServices(loadCatalogServices());
+}
+
+export function createCatalogService(values) {
+  authorize('catalog:manage');
+  const services = loadCatalogServices();
+  const config = getConfig()?.catalog || DEFAULT_CATALOG_CONFIG;
+  const prepared = {
+    name: sanitizeText(values?.name),
+    description: sanitizeText(values?.description),
+    category: sanitizeText(values?.category),
+    basePriceUsd: values?.basePriceUsd,
+    status: values?.status,
+    code: generateCatalogCode(services, config),
+  };
+  const errors = validateCatalogService(prepared, services);
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+  const now = new Date().toISOString();
+  const service = {
+    id: generateRecordId(),
+    code: prepared.code,
+    name: prepared.name,
+    description: prepared.description,
+    category: prepared.category,
+    basePriceUsd: Number(prepared.basePriceUsd),
+    status: prepared.status,
+    archivedAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  writeCatalogServices([...services, service]);
+  return service;
+}
+
+export function updateCatalogService(id, updates) {
+  authorize('catalog:manage');
+  const services = loadCatalogServices();
+  const existing = services.find((service) => service.id === id);
+  if (!existing) throw new ValidationError({ _catalog: 'El servicio ya no existe.' });
+  const prepared = {
+    code: existing.code,
+    name: sanitizeText(updates?.name ?? existing.name),
+    description: sanitizeText(updates?.description ?? existing.description),
+    category: sanitizeText(updates?.category ?? existing.category),
+    basePriceUsd: updates?.basePriceUsd ?? existing.basePriceUsd,
+    status: updates?.status ?? existing.status,
+  };
+  const errors = validateCatalogService(prepared, services, { editingId: id });
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+  const updated = {
+    ...existing,
+    ...prepared,
+    basePriceUsd: Number(prepared.basePriceUsd),
+    updatedAt: new Date().toISOString(),
+  };
+  writeCatalogServices(services.map((service) => (service.id === id ? updated : service)));
+  return updated;
+}
+
+function setCatalogArchived(id, archived) {
+  authorize('catalog:manage');
+  const services = loadCatalogServices();
+  const existing = services.find((service) => service.id === id);
+  if (!existing) throw new ValidationError({ _catalog: 'El servicio ya no existe.' });
+  const { archivedAt: _archivedAt, ...rest } = existing;
+  const updated = {
+    ...rest,
+    archivedAt: archived ? new Date().toISOString() : null,
+    updatedAt: new Date().toISOString(),
+  };
+  writeCatalogServices(services.map((service) => (service.id === id ? updated : service)));
+  return updated;
+}
+
+export function archiveCatalogService(id) {
+  return setCatalogArchived(id, true);
+}
+
+export function restoreCatalogService(id) {
+  return setCatalogArchived(id, false);
 }
 
 let idCounter = 0;

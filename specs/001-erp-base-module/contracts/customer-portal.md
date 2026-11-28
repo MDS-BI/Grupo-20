@@ -14,9 +14,10 @@ Definir el comportamiento observable del botón «Portal del Cliente» de la pan
 
 ## Pestaña «Solicitar cotización»
 
-- Campos obligatorios, en este orden visible: «Nombre», «Empresa», «Correo», «Teléfono», «Servicio de interés» con monto estimado en USD y una casilla de consentimiento explícito (FR-115, FR-125).
-- Con cualquier casilla vacía o sin consentimiento se muestra `Completa los campos obligatorios.` y no se crea ningún registro (FR-006, FR-115).
-- Con datos válidos se llama a `createProspectFromCapture()` para crear una `Entidad` con `estado_comercial = 'prospecto'`, `consentimiento = true`, `consentimiento_fecha` y `consentimiento_version`, y se llama a `addDocument()` para crear un `Documento` vinculado con `servicio_interes` y `monto_estimado` en USD (FR-071, FR-115). Si se declara `moneda`, solo `USD` es válido: otro valor se rechaza con un error visible, sin crear ni modificar la cotización y sin conversión (FR-125).
+- Campos obligatorios, en este orden visible: «Nombre», «Empresa», «Correo», «Teléfono», «Servicio de interés» desplegable, «Monto estimado (USD)» de solo lectura y una casilla de consentimiento explícito (FR-115, FR-125, FR-131).
+- «Servicio de interés» ofrece solo servicios con `status = 'Activo'` y sin `archivedAt`; su `value` es el código del servicio y al cambiarlo se calcula el monto desde `basePriceUsd` (FR-131). El detalle está en [`catalog.md`](catalog.md).
+- Con cualquier casilla vacía, sin consentimiento o sin un servicio activo válido se muestra `Completa los campos obligatorios.` y no se crea ningún registro (FR-006, FR-115, FR-131).
+- Con datos válidos se llama a `createProspectFromCapture()` para crear una `Entidad` con `estado_comercial = 'prospecto'`, `consentimiento = true`, `consentimiento_fecha` y `consentimiento_version`, y se llama a `addDocument()` para crear un `Documento` vinculado con `servicio_interes` como nombre visible y el snapshot `servicio_codigo`, `monto_estimado` y `precio_aplicado_usd` en USD (FR-071, FR-115, FR-132). Si se declara `moneda`, solo `USD` es válido: otro valor se rechaza con un error visible, sin crear ni modificar la cotización y sin conversión (FR-125).
 - La confirmación visible es `Solicitud registrada correctamente.` y el prospecto con su cotización queda disponible en Marketing al volver al CRM (SC-044).
 - El envío no concede sesión, no cambia `estado_comercial` a `ganado` y no registra la cotización como ticket.
 
@@ -33,7 +34,7 @@ Definir el comportamiento observable del botón «Portal del Cliente» de la pan
 
 - Las funciones puras del portal son `findClientByEmailOrPhone()` y `buildPortalTicketValues()`; la escritura pasa por `createPortalTicketDocument()` en `src/storage.js`.
 - `createPortalTicketDocument()` valida campos y coincidencia en la capa de datos, pero no llama a `assertPermission()` porque el actor es `visitor`; es la ruta pública equivalente a `chat:create_query` (FR-094, FR-106).
-- No se añaden acciones al catálogo canónico, no se conceden `postventa:view`, `postventa:view_own`, `postventa:create` ni `postventa:transition`, y el visitante sigue sin acceso a `?view=postventa` (FR-106).
+- La cotización no concede sesión ni acciones internas; no se conceden `postventa:view`, `postventa:view_own`, `postventa:create` ni `postventa:transition`, y el visitante sigue sin acceso a `?view=postventa` (FR-106). Las acciones canónicas `catalog:view` y `catalog:manage` pertenecen a la vista interna descrita en [`catalog.md`](catalog.md) y no se conceden al visitante (FR-127).
 - `createTicketDocument()` mantiene su comprobación de `postventa:create` para Nivel 1 y Nivel 4; la acción «Abrir Ticket» de la tabla de clientes sigue siendo interna y distinta del envío público (FR-112).
 - No hay `createdByUserId` interno en el ticket público; solo se conservan las marcas de tiempo del documento como en otras rutas sin sesión.
 
@@ -44,14 +45,14 @@ Definir el comportamiento observable del botón «Portal del Cliente» de la pan
 
 ## Mensajes y etiquetas exactas
 
-- Etiquetas: «Portal del Cliente», «Solicitar cotización», «Soporte Postventa», «Nombre», «Empresa», «Correo», «Teléfono», «Servicio de interés», «Correo del cliente», «Categoría» y «Descripción del problema».
+- Etiquetas: «Portal del Cliente», «Solicitar cotización», «Soporte Postventa», «Nombre», «Empresa», «Correo», «Teléfono», «Servicio de interés», «Monto estimado (USD)», «Correo del cliente», «Categoría» y «Descripción del problema».
 - Mensajes: `Completa los campos obligatorios.`, `No encontramos un cliente con ese correo o teléfono.`, `Solicitud registrada correctamente.` y `Ticket registrado correctamente.`
 - No deben aparecer `Ingresa una contraseña`, `Usuario no encontrado` ni `Acceso denegado` en ninguna superficie del portal.
 
 ## Expectativas de verificación
 
 - Sin sesión, el botón abre dos pestañas exactas y no muestra vistas internas ni campos de usuario/contraseña (SC-044, SC-045).
-- «Solicitar cotización» rechaza envíos incompletos o sin consentimiento y crea prospecto más documento con servicio y monto en USD ante datos válidos; un valor de `moneda` distinto de `USD` se rechaza sin mutar registros (FR-125, SC-044).
+- «Solicitar cotización» rechaza envíos incompletos o sin consentimiento y crea prospecto más documento con el snapshot del servicio activo y monto en USD ante datos válidos; un valor de `moneda` distinto de `USD` se rechaza sin mutar registros (FR-125, FR-131, FR-132, SC-044, SC-054).
 - «Soporte Postventa» localiza clientes por correo y por teléfono, crea un ticket `Abierto`/`Media` y rechaza sin mutar cuando no hay coincidencia (SC-044).
 - Al volver al CRM, Marketing y Postventa muestran los nuevos registros de inmediato, sin recarga ni pérdida de datos (SC-044).
 - La tarjeta de inicio conserva botones centrados en dos columnas, paleta azul/gris oscuro, enlace discreto al portal y fallback del color de acento con advertencia (SC-045).
@@ -65,4 +66,4 @@ Definir el comportamiento observable del botón «Portal del Cliente» de la pan
 - `src/utils/customer-portal.js`: búsqueda de cliente y valores del ticket.
 - `src/storage.js`: `createPortalTicketDocument()` y reutilización de `createProspectFromCapture()`/`addDocument()`.
 - `src/styles.css`: tokens de la tarjeta y aplicación de `theme.accentColor`.
-- `contracts/auth.md`, `contracts/postventa.md`, `contracts/marketing.md` y `contracts/entity-storage.md`: contratos compartidos de sesión, tickets, prospectos y almacenamiento.
+- `contracts/auth.md`, `contracts/catalog.md`, `contracts/postventa.md`, `contracts/marketing.md` y `contracts/entity-storage.md`: contratos compartidos de sesión, catálogo, tickets, prospectos y almacenamiento.

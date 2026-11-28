@@ -46,6 +46,12 @@ export const NAV_ITEMS = [
     icon: `<svg ${NAV_ICON_ATTRS}><path d="M3 8.5 4.5 4h15L21 8.5v7L19.5 20h-15L3 15.5v-7Z" /><path d="M12 5v3" /><path d="M12 11v2" /><path d="M12 16v3" /></svg>`,
     id: 'nav-postventa',
   },
+  {
+    key: 'catalog',
+    label: 'Catálogo comercial',
+    icon: `<svg ${NAV_ICON_ATTRS}><path d="M4 5h16v14H4z" /><path d="M8 5v14" /><path d="M12 9h5" /><path d="M12 13h5" /></svg>`,
+    id: 'nav-catalog',
+  },
 ];
 
 const NAV_ACTIONS = {
@@ -54,6 +60,7 @@ const NAV_ACTIONS = {
   summary: [['summary:view_all'], ['summary:view_own']],
   marketing: [['marketing:view']],
   postventa: [['postventa:view'], ['postventa:view_own']],
+  catalog: [['catalog:view']],
 };
 
 function navAllowed(item, options) {

@@ -49,8 +49,8 @@ function fillQuote() {
   setField('#portal-quote-form', 'empresa', 'Comercial Andina');
   setField('#portal-quote-form', 'correo', 'contacto@ejemplo.cl');
   setField('#portal-quote-form', 'telefono', '+56912345678');
-  setField('#portal-quote-form', 'servicio_interes', 'Implementación ERP');
-  setField('#portal-quote-form', 'monto_estimado', '1500');
+  setField('#portal-quote-form', 'servicio_interes', 'SERV-001');
+  expect(document.querySelector('#portal-quote-form [name="monto_estimado"]').value).toBe('1500');
   document.querySelector('#portal-quote-form [name="consentimiento"]').checked = true;
 }
 
@@ -116,6 +116,12 @@ describe('Portal del Cliente público', () => {
 
   it('crea prospecto y cotización con consentimiento', () => {
     mountPortal();
+    expect(document.querySelector('#portal-quote-form [name="servicio_interes"]').tagName).toBe(
+      'SELECT'
+    );
+    expect(document.querySelector('#portal-quote-form [name="monto_estimado"]').readOnly).toBe(
+      true
+    );
     fillQuote();
 
     submit('#portal-quote-form');
@@ -137,7 +143,9 @@ describe('Portal del Cliente público', () => {
         (document) =>
           document.entity_id === prospect.entity_id &&
           document.servicio_interes === 'Implementación ERP' &&
+          document.servicio_codigo === 'SERV-001' &&
           document.monto_estimado === 1500 &&
+          document.precio_aplicado_usd === 1500 &&
           !document.ticket
       )
     ).toBe(true);

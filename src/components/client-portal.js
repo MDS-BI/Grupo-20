@@ -1,5 +1,6 @@
 import { escapeHtml } from '../utils/sanitize.js';
 import { DEFAULT_POSTVENTA_CONFIG } from '../utils/postventa.js';
+import { formatCatalogPrice } from '../utils/catalog.js';
 
 const TABS = [
   { key: 'quote', label: 'Solicitar cotización' },
@@ -82,14 +83,54 @@ function renderTextareaField({ name, label, values, errors }) {
   </div>`;
 }
 
+function resolveServiceOptions(values) {
+  return Array.isArray(values?.serviceOptions) ? values.serviceOptions : [];
+}
+
+function renderServiceField(values, errors) {
+  const name = 'servicio_interes';
+  const id = `field-${name}`;
+  const error = errors?.[name];
+  const selected = fieldValue(values, name);
+  const placeholder = `<option value="" data-price=""${selected ? '' : ' selected'}>${escapeHtml('-- Seleccionar --')}</option>`;
+  const options = resolveServiceOptions(values)
+    .map((service) => {
+      const code = String(service?.code ?? '');
+      const price = Number(service?.basePriceUsd ?? 0);
+      return `<option value="${escapeHtml(code)}" data-price="${escapeHtml(price)}"${code === String(selected) ? ' selected' : ''}>${escapeHtml(`${service.name} — ${formatCatalogPrice(price)}`)}</option>`;
+    })
+    .join('');
+  const hint = resolveServiceOptions(values).length
+    ? ''
+    : '<p id="service-empty-hint" class="field-hint">No hay servicios activos disponibles.</p>';
+  return `<div class="form-field${error ? ' has-error' : ''}">
+    <label for="${escapeHtml(id)}">${escapeHtml('Servicio de interés')} *</label>
+    <select id="${escapeHtml(id)}" name="${escapeHtml(name)}" data-role="catalog-service" required>${placeholder}${options}</select>
+    ${hint}
+    ${renderFieldError(name, error)}
+  </div>`;
+}
+
+function renderEstimateField(values, errors) {
+  const name = 'monto_estimado';
+  const id = `field-${name}`;
+  const error = errors?.[name];
+  return `<div class="form-field${error ? ' has-error' : ''}">
+    <label for="${escapeHtml(id)}">${escapeHtml('Monto estimado (USD)')} *</label>
+    <input id="${escapeHtml(id)}" name="${escapeHtml(name)}" type="number" min="0" step="0.01" value="${escapeHtml(fieldValue(values, name))}" readonly aria-describedby="estimate-hint" required />
+    <p id="estimate-hint" class="field-hint">Se calcula automáticamente según el servicio seleccionado.</p>
+    ${renderFieldError(name, error)}
+  </div>`;
+}
+
 function renderQuoteForm(values, errors) {
   return `<form id="portal-quote-form" class="portal-form" novalidate aria-label="Formulario de solicitud de cotización">
     ${renderTextField({ name: 'name', label: 'Nombre', values, errors })}
     ${renderTextField({ name: 'empresa', label: 'Empresa', values, errors })}
     ${renderTextField({ name: 'correo', label: 'Correo', values, errors })}
     ${renderTextField({ name: 'telefono', label: 'Teléfono', values, errors })}
-    ${renderTextField({ name: 'servicio_interes', label: 'Servicio de interés', values, errors })}
-    ${renderTextField({ name: 'monto_estimado', label: 'Monto estimado', type: 'number', values, errors })}
+    ${renderServiceField(values, errors)}
+    ${renderEstimateField(values, errors)}
     ${renderConsentField(values, errors)}
     <div class="form-actions">
       <button type="submit">Enviar datos</button>

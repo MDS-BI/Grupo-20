@@ -42,6 +42,8 @@ const ALL_ACTIONS = Object.freeze([
   'campaign:edit_own',
   'campaign:stop_own',
   'campaign:stop_any',
+  'catalog:view',
+  'catalog:manage',
   'users:manage',
   'permissions:view',
   'permissions:edit',
@@ -82,6 +84,7 @@ export const PERMISSION_MATRIX = Object.freeze({
     'postventa:view_own',
     'team:view_own',
     'chat:create_query',
+    'catalog:view',
   ]),
   n1_support: Object.freeze([
     'panel:view',
@@ -105,6 +108,7 @@ const VIEW_ACTIONS = Object.freeze({
   summary: 'summary:view_all',
   marketing: 'marketing:view',
   postventa: 'postventa:view',
+  catalog: 'catalog:view',
   'users-admin': 'users:manage',
 });
 

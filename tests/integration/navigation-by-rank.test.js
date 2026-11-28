@@ -56,11 +56,19 @@ describe('Navegación filtrada por rango (T231)', () => {
       'summary',
       'marketing',
       'postventa',
+      'catalog',
     ]);
 
     await mountAs('gerente');
 
-    expect(navViews()).toEqual(['dashboard', 'search', 'summary', 'marketing', 'postventa']);
+    expect(navViews()).toEqual([
+      'dashboard',
+      'search',
+      'summary',
+      'marketing',
+      'postventa',
+      'catalog',
+    ]);
     expect(actionKeys()).toEqual(['quick-manage', 'navigate:manage-document', 'quick-search']);
     expect(
       document.querySelector('[data-action="navigate"][data-view="users-admin"]')

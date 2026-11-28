@@ -585,3 +585,11 @@
 **Justificación**: Hace comparable el rendimiento de campañas sin ocultar qué parte del embudo cambió. Mantener los indicadores como agregaciones puras sobre datos existentes evita contadores manuales y facilita la verificación (FR-087, SC-004).
 
 **Alternativas consideradas**: Mostrar un único puntaje compuesto (pierde trazabilidad); capturar indicadores manualmente (desincroniza con los registros); calcular algunos indicadores en la vista y otros en utilidades (duplica lógica).
+
+### Decisión: Catálogo propio con archivado y precio histórico congelado
+
+**Decisión**: El catálogo comercial se persiste en una clave nueva `erp_catalog_services`, con servicios que tienen `status` «Activo»/«Inactivo» y `archivedAt` independiente. Gerencia gestiona con `catalog:manage`; Ventas solo consulta con `catalog:view`. El portal lee `getPublicCatalogServices()`, que filtra servicios activos no archivados sin exigir sesión, calcula el monto desde `basePriceUsd` y guarda en el `Documento` un snapshot con nombre, código, monto y precio aplicado (US26, FR-127, FR-129, FR-131, FR-132).
+
+**Justificación**: Separar estado comercial de archivado permite «Inactivo» sin borrar ni ocultar el registro de la gestión. El código automático evita duplicados y el snapshot impide que un cambio de precio reescriba cotizaciones antiguas, preservando la trazabilidad exigida por FR-115 y el USD único de FR-125. La validación en `storage.js` mantiene la matriz como barrera efectiva ante enlaces profundos o consola (FR-094, FR-095).
+
+**Alternativas consideradas**: Reutilizar `erp_entities` como servicios (mezcla clientes con precios y estados propios); borrar servicios archivados (pierde historial); dejar que el visitante escriba el monto (permite cotizaciones inventadas); leer el precio actual al mostrar la cotización antigua (reescribe el histórico); conceder `catalog:view` al visitante para simplificar el portal (rompe la matriz y da acceso interno).
