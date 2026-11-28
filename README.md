@@ -51,7 +51,7 @@ npm run lint
 
 ## Usuarios de demostración
 
-El inicio de sesión funciona en modo demostración: la pantalla ofrece un botón por usuario activo, sin campos de usuario ni contraseña. Al pulsarlo se inicia sesión directamente con ese usuario y su rango vigente; no hay hash, contraseñas incorrectas ni bloqueo por intentos fallidos. La sesión persiste, expira tras 8 horas de inactividad y se revoca al desactivar al usuario.
+El inicio de sesión funciona en modo demostración: la pantalla ofrece únicamente los botones de los cuatro rangos originales activos, sin campos de usuario ni contraseña. Al pulsarlo se inicia sesión directamente con ese usuario y su rango vigente; no hay hash, contraseñas incorrectas ni bloqueo por intentos fallidos. La sesión persiste, expira tras 8 horas de inactividad y se revoca al desactivar al usuario.
 
 | Usuario     | Rango                            | Capacidades principales                                                                                                |
 | ----------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -60,11 +60,11 @@ El inicio de sesión funciona en modo demostración: la pantalla ofrece un botó
 | `ventas`    | Nivel 2 - Ejecutivo de Ventas    | Crea y edita sus clientes y documentos, ve su propio resumen y su real/objetivo; no elimina ni ve el resumen completo. |
 | `atencion`  | Nivel 1 - Atencion al Cliente    | Busca fichas e historiales, registra «Llamada» o «Correo» y da seguimiento al chat; sin resumen, Marketing ni equipo.  |
 
-Los cuatro botones iniciales se etiquetan «Gerente», «Marketing», «Ventas» y «Atención al Cliente»; los usuarios creados por Gerencia aparecen detrás, en orden de registro, y los desactivados dejan de ofrecerse. Los rangos conservan la matriz única de permisos definida en `specs/001-erp-base-module/spec.md`.
+Los cuatro botones se etiquetan «Gerente», «Marketing», «Ventas» y «Atención al Cliente», en dos filas de dos columnas; los usuarios creados por Gerencia ya no aparecen como botones de acceso, aunque conservan su registro y rango, y los rangos desactivados dejan de ofrecerse. Los rangos conservan la matriz única de permisos definida en `specs/001-erp-base-module/spec.md`.
 
 ## Equipos de ventas de demostración y logros
 
-Al iniciar la aplicación se completa el dataset de demostración con **Equipo 1** y **Equipo 2**, tres integrantes ficticios por equipo (nombre completo, cargo y estado Activo/Inactivo) y seis usuarios comerciales activos: Ana Torres, Bruno Soto, Clara Medina, Diego Ruiz, Elena Fuentes y Fernando Ortiz. Estos usuarios aparecen como botones de acceso después de los cuatro iniciales y pueden ser consultados por Gerencia en «Gestionar usuarios».
+Al iniciar la aplicación se completa el dataset de demostración con **Equipo 1** y **Equipo 2**, tres integrantes ficticios por equipo (nombre completo, cargo y estado Activo/Inactivo) y seis usuarios comerciales activos: Ana Torres, Bruno Soto, Clara Medina, Diego Ruiz, Elena Fuentes y Fernando Ortiz. Estos usuarios ya no aparecen como botones de acceso, pero conservan sus registros, asignaciones, equipos, clientes e historial comercial y pueden ser consultados por Gerencia en «Gestionar usuarios».
 
 Cada integrante queda vinculado a su usuario comercial, a un cliente con `ejecutivo_asignado` igual a ese usuario y al historial de interacciones de ese cliente. Si el usuario no tiene una venta «Cerrado ganado» del mes, la siembra agrega un `Documento` con `assignedUserIdAtSale`, `importe` y `startDate` del mes actual. La operación es idempotente: repetir la carga no duplica equipos, usuarios, asignaciones ni ventas y conserva los registros que ya existieran.
 

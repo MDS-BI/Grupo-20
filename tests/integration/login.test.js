@@ -118,7 +118,7 @@ describe('Inicio de sesión por botones y sesión persistente', () => {
     expect(document.querySelector('.user-meta')).toBeNull();
   });
 
-  it('muestra los usuarios creados detrás de los cuatro semilla', async () => {
+  it('oculta los usuarios creados sin borrar su registro ni su rango', () => {
     const ana = createUser({ username: 'ana.munoz', rank: 'n2_sales' });
     mount();
 
@@ -127,14 +127,13 @@ describe('Inicio de sesión por botones y sesión persistente', () => {
       'Marketing',
       'Ventas',
       'Atención al Cliente',
-      'ana.munoz',
     ]);
-    click(`[data-action="login-user"][data-user-id="${ana.id}"]`);
-
-    await vi.waitFor(() => expect(app.getState().currentUser?.username).toBe('ana.munoz'));
-    expect(document.querySelector('#current-rank').textContent).toBe(
-      'Nivel 2 - Ejecutivo de Ventas'
-    );
+    expect(document.querySelector(`[data-user-id="${ana.id}"]`)).toBeNull();
+    expect(listUsers().find((user) => user.id === ana.id)).toMatchObject({
+      usernameKey: 'ana.munoz',
+      rank: 'n2_sales',
+      active: true,
+    });
   });
 
   it('no ofrece botón para usuarios desactivados', () => {
