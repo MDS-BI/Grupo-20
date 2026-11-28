@@ -358,7 +358,7 @@ export function generateEntityId() {
   return generateId('ent');
 }
 
-function generateRecordId() {
+export function generateRecordId() {
   return generateId('rec');
 }
 

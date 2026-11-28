@@ -1278,7 +1278,7 @@ export function initApp(rootEl = null, options = {}) {
     }
     const viewRoot = rootEl.querySelector('#view-root');
     if (viewRoot && !bareStandalone) viewRoot.innerHTML = renderCurrentView();
-    mountDashboardCharts(rootEl);
+    mountDashboardCharts(rootEl, state.dashboardChartData);
     renderQuickViewOverlay();
 
     applyPermissionFilters();
