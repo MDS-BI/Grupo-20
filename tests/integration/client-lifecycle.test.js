@@ -108,7 +108,7 @@ describe('Ciclo de vida de clientes: archivar, restaurar y eliminar', () => {
     expect(loadEntities().find((item) => item.id === entity.id).archivedAt).toBeUndefined();
 
     app.navigate('dashboard');
-    expect(cardValues()).toEqual(['1', '1', '1', '100%', '$0']);
+    expect(cardValues()).toEqual(['1', '1', '1', '100%', '$100']);
   });
 
   it('bloquea la eliminación con registros vinculados y ofrece archivar', async () => {

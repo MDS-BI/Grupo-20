@@ -273,7 +273,10 @@ describe('Interfaz y sesión', () => {
     expect(document.querySelector('#current-user').textContent).toBe('ventas');
 
     const pedro = listUsers().find((user) => user.username === 'ventas');
+    const ventasSession = localStorage.getItem('erp_session');
+    await signIn('gerente');
     deactivateUser(pedro.id);
+    localStorage.setItem('erp_session', ventasSession);
     app.navigate('summary');
 
     expect(app.getState().view).toBe('login');
@@ -286,7 +289,10 @@ describe('Interfaz y sesión', () => {
     expect(app.getState().role).toBe('n2_sales');
 
     const ventas = listUsers().find((user) => user.username === 'ventas');
+    const ventasSession = localStorage.getItem('erp_session');
+    await signIn('gerente');
     updateUser(ventas.id, { rank: 'n3_marketing' });
+    localStorage.setItem('erp_session', ventasSession);
     app.navigate('marketing');
 
     expect(app.getState().role).toBe('n3_marketing');

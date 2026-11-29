@@ -3,6 +3,7 @@ import {
   SESSION_HOURS,
   createUser,
   deactivateUser,
+  ensureDemoUser,
   ensureSeedUsers,
   getCurrentSession,
   getCurrentUser,
@@ -164,7 +165,10 @@ describe('Política de acceso demostrativo', () => {
     const user = await signIn('ventas');
     expect(getCurrentUser()).not.toBeNull();
 
+    const ventasSession = localStorage.getItem('erp_session');
+    await signIn('gerente');
     deactivateUser(user.id);
+    localStorage.setItem('erp_session', ventasSession);
 
     expect(getCurrentSession()).toBeNull();
     expect(getCurrentUser()).toBeNull();
@@ -275,5 +279,30 @@ describe('Administración de usuarios sin contraseña', () => {
     expect(renamed.updatedAt).not.toBe(before.updatedAt);
     expect(() => updateUser(ventas.id, { username: ' GERENTE ' })).toThrow(MESSAGES.required);
     expect(listUsers().find((user) => user.id === ventas.id).rank).toBe('n4_manager');
+  });
+
+  it('niega la gestión de usuarios a rangos sin users:manage', async () => {
+    seedAuth();
+    const ventas = listUsers().find((user) => user.usernameKey === 'ventas');
+    const before = JSON.stringify(listUsers());
+    await signIn('marketing');
+
+    expect(() => createUser({ username: 'intruso', rank: 'n2_sales' })).toThrow(
+      MESSAGES.permissionDenied
+    );
+    expect(() => updateUser(ventas.id, { rank: 'n4_manager' })).toThrow(MESSAGES.permissionDenied);
+    expect(() => deactivateUser(ventas.id)).toThrow(MESSAGES.permissionDenied);
+    expect(JSON.stringify(listUsers())).toBe(before);
+  });
+
+  it('permite sembrar usuarios del sistema sin users:manage', async () => {
+    seedAuth();
+    await signIn('marketing');
+
+    const created = ensureDemoUser('Ana Torres', 'n2_sales');
+    expect(created.usernameKey).toBe('ana torres');
+    expect(created.rank).toBe('n2_sales');
+    expect(ensureDemoUser('Ana Torres', 'n4_manager').id).toBe(created.id);
+    expect(listUsers().filter((user) => user.id === created.id)).toHaveLength(1);
   });
 });

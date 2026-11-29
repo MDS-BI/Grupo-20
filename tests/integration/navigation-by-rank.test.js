@@ -82,7 +82,7 @@ describe('Navegación filtrada por rango (T231)', () => {
     expect(navViews()).toContain('marketing');
     expect(navViews()).not.toContain('postventa');
     expect(document.querySelector('[data-action="navigate"][data-view="users-admin"]')).toBeNull();
-    expect(actionKeys()).toEqual(['quick-search']);
+    expect(actionKeys()).toEqual(['navigate:manage-document', 'quick-search']);
   });
 
   it('N2 ve su Resumen, las tres acciones rápidas pero no Marketing', async () => {
@@ -103,21 +103,25 @@ describe('Navegación filtrada por rango (T231)', () => {
     expect(navViews()).toEqual(['dashboard', 'search', 'postventa']);
     expect(navViews()).not.toContain('summary');
     expect(navViews()).not.toContain('marketing');
-    expect(actionKeys()).toEqual(['quick-search']);
+    expect(actionKeys()).toEqual(['navigate:manage-document', 'quick-search']);
     expect(document.querySelector('[data-action="navigate"][data-view="users-admin"]')).toBeNull();
   });
 
-  it('enlaces directos de gestión siguen denegados para N1', async () => {
-    for (const view of ['manage-entity', 'manage-document']) {
-      app?.destroy();
-      setSearch(`?view=${view}`);
-      await mountAs('atencion');
+  it('enlaces directos de gestión aplican el permiso de la pestaña solicitada', async () => {
+    app?.destroy();
+    setSearch('?view=manage-entity');
+    await mountAs('atencion');
+    expect(document.querySelector('#route-notice')?.textContent).toBe(MESSAGES.accessDenied);
+    expect(document.querySelector('.manage-view')).toBeNull();
 
-      expect(document.querySelector('#route-notice')?.textContent, `?view=${view}`).toBe(
-        MESSAGES.accessDenied
-      );
-      expect(document.querySelector('.manage-view')).toBeNull();
-    }
+    app?.destroy();
+    setSearch('?view=manage-document');
+    await mountAs('atencion');
+    expect(document.querySelector('#route-notice')).toBeNull();
+    expect(document.querySelector('.manage-view')).toBeTruthy();
+    expect(document.querySelector('[data-tab="document"]').getAttribute('aria-selected')).toBe(
+      'true'
+    );
   });
 
   it('enlaces directos sin permiso muestran Acceso denegado y vuelven al Panel', async () => {

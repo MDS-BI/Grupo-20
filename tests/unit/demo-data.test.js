@@ -7,6 +7,7 @@ import {
   DEMO_MARKER_KEY,
   DEMO_RECORD_KEYS,
   ensureDemoData,
+  ensureSalesTeamDemoData,
 } from '../../src/demo-data.js';
 import {
   DEFAULT_CONFIG,
@@ -196,6 +197,43 @@ describe('carga de demostración del CRM Comercial', () => {
     expect(snapshot()).toEqual(beforeReload);
     expect(loadEntities()).toHaveLength(21);
     expect(loadDocuments()).toHaveLength(61);
+  });
+
+  it('muestra el Pipeline de USD 15.435 igual en Panel y Marketing con el dataset completo', async () => {
+    await signIn('gerente');
+    ensureDemoData();
+    ensureSalesTeamDemoData();
+    app = mount();
+
+    const statValue = (label) =>
+      [...document.querySelectorAll('.summary-cards .stat-card')]
+        .find((card) => card.querySelector('.stat-label').textContent === label)
+        ?.querySelector('.stat-value').textContent;
+
+    app.navigate('dashboard');
+    expect(statValue('Pipeline (USD)')).toBe('$15,435');
+    expect(statValue('Cerrado ganado')).toBe('10');
+    expect(statValue('Tasa de conversión')).toBe('55.6%');
+    expect(statValue('Clientes')).toBe('18');
+    expect(statValue('Interacciones')).toBe('66');
+
+    app.navigate('marketing');
+    expect(statValue('Pipeline (USD)')).toBe('$15,435');
+    expect(statValue('Cerrado ganado')).toBe('10');
+    expect(statValue('Tasa de conversión')).toBe('55.6%');
+
+    const state = app.getState();
+    const active = activeRecords(state.entities, state.documents);
+    const stats = computeDashboardStats({
+      entities: active.entities,
+      documents: active.documents,
+      config: loadModuleConfig(MODULE_CONFIG).config,
+    });
+    expect(stats.pipelineTotal).toBe(15435);
+    expect(stats.wonAmount).toBe(15435);
+    expect(state.dashboardChartData.salesByMonth.reduce((sum, row) => sum + row.ingresos, 0)).toBe(
+      15435
+    );
   });
 
   it('muestra los registros en la interfaz y deriva gráficos e indicadores de ellos', async () => {

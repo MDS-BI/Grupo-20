@@ -218,6 +218,10 @@ function normalizeCampaigns(raw) {
     executive: campaign.executive || '',
     targetStage: campaign.targetStage || '',
     notes: campaign.notes || '',
+    ...(campaign.createdByUserId === undefined
+      ? {}
+      : { createdByUserId: campaign.createdByUserId }),
+    ...(campaign.ownerId === undefined ? {} : { ownerId: campaign.ownerId }),
   }));
   if (declaredActions) {
     Object.defineProperty(normalized, 'actions', {

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initApp } from '../../src/app.js';
 import { logout } from '../../src/auth.js';
-import { stopCampaign } from '../../src/utils/marketing-campaigns.js';
 import { answerFaq } from '../../src/utils/marketing-chat.js';
 import { can } from '../../src/auth/permissions.js';
 import { MODULE_CONFIG } from '../../src/module-config.js';
@@ -170,12 +169,45 @@ describe('Permisos de Nivel 3 - Ejecutivo de Marketing', () => {
       entity_id: entity.entity_id,
       mensaje: pregunta,
       tipo_interaccion: 'consulta',
-      status: 'pendiente',
+      status: 'respondida',
+      respuesta: MODULE_CONFIG.marketing.faq[1].respuesta,
     });
     expect(answerFaq(pregunta, MODULE_CONFIG)).toBe(MODULE_CONFIG.marketing.faq[1].respuesta);
     expect(document.querySelector('.chat-response').textContent).toBe(
-      'No se pudo registrar el mensaje.'
+      MODULE_CONFIG.marketing.faq[1].respuesta
     );
+  });
+
+  it('responde una consulta pendiente con texto obligatorio', async () => {
+    const entity = addEntity(entityData('Responder Consulta', 7));
+    const chat = addDocument({
+      entity_id: entity.entity_id,
+      canal: 'chat',
+      tipo_interaccion: 'consulta',
+      notes: 'Consulta pendiente',
+      status: 'pendiente',
+    });
+    await signIn('marketing');
+    mount();
+    app.navigate('marketing');
+    click('[data-action="marketing-section"][data-section="chat"]');
+    click(`[data-action="answer-chat"][data-id="${chat.id}"]`);
+
+    const form = document.querySelector('.chat-answer-form');
+    expect(form).toBeTruthy();
+    submit('.chat-answer-form');
+    expect(document.querySelector('.chat-answer-error').textContent).toBe(MESSAGES.required);
+    expect(loadDocuments().find((doc) => doc.id === chat.id).respuesta).toBeUndefined();
+
+    const fresh = document.querySelector('.chat-answer-form');
+    fresh.querySelector('[name="respuesta"]').value = 'Respuesta de Marketing';
+    fresh.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    const answered = loadDocuments().find((doc) => doc.id === chat.id);
+    expect(answered.respuesta).toBe('Respuesta de Marketing');
+    expect(answered.respondida).toBe(true);
+    expect(document.querySelector('.chat-message').textContent).toContain('Respuesta de Marketing');
+    expect(document.querySelector('.chat-answer-form')).toBeNull();
   });
 
   it('puede crear y consultar la Campaña Primavera 2026', async () => {
@@ -194,9 +226,15 @@ describe('Permisos de Nivel 3 - Ejecutivo de Marketing', () => {
     expect(document.querySelector('.campaign-list').textContent).toContain(
       'Campaña Primavera 2026'
     );
+    const created = loadMarketingConfig().campaigns.find(
+      (campaign) => campaign.name === 'Campaña Primavera 2026'
+    );
+    expect(created.createdByUserId).toBe('user-marketing');
+
+    click(`[data-action="stop-campaign"][data-id="${created.id}"]`);
     expect(
-      loadMarketingConfig().campaigns.some((campaign) => campaign.name === 'Campaña Primavera 2026')
-    ).toBe(true);
+      loadMarketingConfig().campaigns.find((campaign) => campaign.id === created.id).status
+    ).toBe('detenida');
 
     click('[data-action="marketing-section"][data-section="performance"]');
     expect(document.querySelector('.marketing-performance')).toBeTruthy();
@@ -307,22 +345,20 @@ describe('Permisos de Nivel 3 - Ejecutivo de Marketing', () => {
     app.navigate('marketing');
     click('[data-action="marketing-section"][data-section="campaigns"]');
 
-    const stopButton = document.querySelector(
-      `[data-action="stop-campaign"][data-id="${campaign.id}"]`
-    );
-    if (stopButton) {
-      stopButton.click();
-      expect(document.querySelector('#route-notice')?.textContent).toContain(
-        MESSAGES.permissionDenied
-      );
-    } else {
-      expect(stopButton).toBeNull();
-    }
     expect(
-      stopCampaign(campaign.id, loadMarketingConfig().campaigns).find(
-        (item) => item.id === campaign.id
-      ).status
-    ).toBe('detenida');
+      document.querySelector(`[data-action="stop-campaign"][data-id="${campaign.id}"]`)
+    ).toBeNull();
+    const before = localStorage.getItem('erp_marketing_config');
+    const current = loadMarketingConfig();
+    expect(() =>
+      saveMarketingConfig({
+        ...current,
+        campaigns: current.campaigns.map((item) =>
+          item.id === campaign.id ? { ...item, status: 'detenida' } : item
+        ),
+      })
+    ).toThrow(MESSAGES.permissionDenied);
+    expect(localStorage.getItem('erp_marketing_config')).toBe(before);
     expect(loadMarketingConfig().campaigns.find((item) => item.id === campaign.id).status).toBe(
       'activa'
     );

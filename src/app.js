@@ -78,7 +78,12 @@ import {
   markChatAnswered,
   ChatConsentError,
 } from './utils/marketing-chat.js';
-import { createCampaign, updateCampaign, stopCampaign } from './utils/marketing-campaigns.js';
+import {
+  campaignOwnerId,
+  createCampaign,
+  updateCampaign,
+  stopCampaign,
+} from './utils/marketing-campaigns.js';
 import { resolveEntityDateRule, watchLocalDayChange } from './utils/entity-date.js';
 import { isFieldPotentiallySearchable, resolveFieldRules } from './utils/field-rules.js';
 import { MESSAGES } from './utils/messages.js';
@@ -207,7 +212,52 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
 }
 
-function canViewRoute(role, view, manageTab = 'entity', fromUrl = false) {
+function captureFocusDescriptor(rootEl) {
+  const active = typeof document !== 'undefined' ? document.activeElement : null;
+  if (!active || !rootEl?.contains(active)) return null;
+  const attributes = {};
+  for (const name of [
+    'id',
+    'name',
+    'data-action',
+    'data-tab',
+    'data-section',
+    'data-view',
+    'data-id',
+    'type',
+  ]) {
+    const value = active.getAttribute?.(name);
+    if (value !== null && value !== undefined) attributes[name] = value;
+  }
+  if (!Object.keys(attributes).length) return null;
+  return {
+    attributes,
+    selectionStart: active.selectionStart ?? null,
+    selectionEnd: active.selectionEnd ?? null,
+  };
+}
+
+function restoreFocus(rootEl, descriptor) {
+  if (!descriptor) return;
+  const candidates = rootEl.querySelectorAll('input, textarea, select, button');
+  const target = [...candidates].find((candidate) =>
+    Object.entries(descriptor.attributes).every(
+      ([name, value]) => candidate.getAttribute(name) === value
+    )
+  );
+  if (!target) return;
+  if (descriptor.selectionStart !== null && typeof target.setSelectionRange === 'function') {
+    try {
+      target.setSelectionRange(
+        descriptor.selectionStart,
+        descriptor.selectionEnd ?? descriptor.selectionStart
+      );
+    } catch {}
+  }
+  target.focus();
+}
+
+function canViewRoute(role, view, manageTab = 'entity') {
   if (view === 'capture' || view === 'client-portal') return true;
   if (role === 'visitor') return false;
   if (view === 'detail')
@@ -222,13 +272,6 @@ function canViewRoute(role, view, manageTab = 'entity', fromUrl = false) {
     view = 'manage';
   }
   if (view === 'manage') {
-    if (fromUrl) {
-      return (
-        can(role, 'entity:create') ||
-        can(role, 'entity:edit_any') ||
-        can(role, 'entity:edit_own', activePermissionContext)
-      );
-    }
     return manageTab === 'document'
       ? can(role, 'document:create') ||
           can(role, 'document:edit_any') ||
@@ -345,6 +388,9 @@ export function initApp(rootEl = null, options = {}) {
     editingSocialId: null,
     chatValues: { entity_id: '', mensaje: '', consentimiento: false, campaña: '' },
     chatResponse: '',
+    answeringChatId: null,
+    chatAnswerValue: '',
+    chatAnswerError: '',
     campaignForm: {},
     editingCampaignId: null,
     selectedCampaignId: 'all',
@@ -370,7 +416,6 @@ export function initApp(rootEl = null, options = {}) {
     ticketBaseline: {},
     focusSearchOnRender: false,
   };
-
   function refreshData() {
     state.entities = loadEntities();
     state.documents = loadDocuments();
@@ -473,7 +518,7 @@ export function initApp(rootEl = null, options = {}) {
       render();
       return true;
     }
-    const allowed = canViewRoute(state.role, target.view, target.manageTab, target.fromUrl);
+    const allowed = canViewRoute(state.role, target.view, target.manageTab);
     if (state.authEnabled && state.currentUser && !allowed) {
       state.pendingRoute = null;
       state.routeNotice = MESSAGES.accessDenied;
@@ -516,6 +561,24 @@ export function initApp(rootEl = null, options = {}) {
     return can(state.role, action, context);
   }
 
+  function campaignPermissionContext(campaign) {
+    return {
+      userId: state.currentUser?.id,
+      campaignOwnerId: campaignOwnerId(campaign),
+    };
+  }
+
+  function canEditCampaign(campaign) {
+    if (!state.authEnabled || !state.currentUser) return true;
+    return uiCan('campaign:edit_own', campaignPermissionContext(campaign));
+  }
+
+  function canStopCampaign(campaign) {
+    if (!state.authEnabled || !state.currentUser) return true;
+    const context = campaignPermissionContext(campaign);
+    return uiCan('campaign:stop_any', context) || uiCan('campaign:stop_own', context);
+  }
+
   function canManageRecords() {
     if (!state.authEnabled || !state.currentUser) return true;
     return (
@@ -534,12 +597,38 @@ export function initApp(rootEl = null, options = {}) {
     return state.view;
   }
 
+  function entityOwnerId(entity) {
+    const assigned = entity?.ejecutivo_asignado;
+    if (assigned && assigned !== 'Sin asignar') return assigned;
+    return entity?.ownerId || null;
+  }
+
+  function effectiveEntityOwnerId(entity) {
+    const assigned = entity?.ejecutivo_asignado;
+    if (assigned && assigned !== 'Sin asignar') return assigned;
+    const sale = state.documents
+      .filter(
+        (doc) =>
+          doc.entity_id === entity?.entity_id &&
+          doc.assignedUserIdAtSale &&
+          doc.assignedUserIdAtSale !== 'Sin asignar'
+      )
+      .slice()
+      .sort((a, b) =>
+        String(b.createdAt || b.startDate || '').localeCompare(
+          String(a.createdAt || a.startDate || '')
+        )
+      )[0];
+    if (sale?.assignedUserIdAtSale) return sale.assignedUserIdAtSale;
+    const direct = entityOwnerId(entity);
+    if (direct && direct !== 'Sin asignar') return direct;
+    return null;
+  }
+
   function isEntityOwnedByCurrentUser(entity) {
     const user = state.currentUser;
     if (!user) return false;
-    const assigned = entity?.ejecutivo_asignado;
-    if (assigned && assigned !== 'Sin asignar') return assigned === user.id;
-    return entity?.ownerId === user.id;
+    return effectiveEntityOwnerId(entity) === user.id;
   }
 
   function canEditEntity(entity) {
@@ -575,7 +664,7 @@ export function initApp(rootEl = null, options = {}) {
       isEntityOwnedByCurrentUser(entity) &&
       uiCan('postventa:view_own', {
         userId: state.currentUser?.id,
-        ownerId: entity.ownerId,
+        ownerId: effectiveEntityOwnerId(entity),
       })
     );
   }
@@ -617,7 +706,7 @@ export function initApp(rootEl = null, options = {}) {
     if (!state.authEnabled || !state.currentUser) return;
     rootEl.querySelectorAll('[data-action="navigate"][data-view]').forEach((button) => {
       const view = button.dataset.view;
-      if (!canViewRoute(state.role, view, 'entity', view === 'manage-document')) {
+      if (!canViewRoute(state.role, view, view === 'manage-document' ? 'document' : 'entity')) {
         button.remove();
         return;
       }
@@ -671,15 +760,18 @@ export function initApp(rootEl = null, options = {}) {
         )
         .forEach((el) => el.remove());
     }
-    const canStopOwnRole = state.currentUser
-      ? can(state.role, 'campaign:stop_own', {
-          userId: state.currentUser.id,
-          campaignOwnerId: state.currentUser.id,
-        })
-      : false;
-    if (!can(state.role, 'campaign:stop_any') && !canStopOwnRole) {
-      rootEl.querySelectorAll('[data-action="stop-campaign"]').forEach((el) => el.remove());
-    }
+    rootEl.querySelectorAll('[data-action="edit-campaign"]').forEach((el) => {
+      const campaign = (state.marketingConfig.campaigns || []).find(
+        (item) => item.id === el.dataset.id
+      );
+      if (!campaign || !canEditCampaign(campaign)) el.remove();
+    });
+    rootEl.querySelectorAll('[data-action="stop-campaign"]').forEach((el) => {
+      const campaign = (state.marketingConfig.campaigns || []).find(
+        (item) => item.id === el.dataset.id
+      );
+      if (!campaign || !canStopCampaign(campaign)) el.remove();
+    });
   }
 
   function applyExecutiveLabels() {
@@ -856,7 +948,11 @@ export function initApp(rootEl = null, options = {}) {
 
   function renderDetailView() {
     const entity = state.entities.find((e) => e.entity_id === state.detailEntityId) || null;
-    const docs = entity ? getEntityDocuments(entity.entity_id, state.documents) : [];
+    const docs = entity
+      ? getEntityDocuments(entity.entity_id, state.documents).filter(
+          (doc) => !isTicket(doc) || canSeeEntityTickets(entity)
+        )
+      : [];
     return renderEntityDetailHtml(state.config, entity, docs);
   }
 
@@ -917,7 +1013,6 @@ export function initApp(rootEl = null, options = {}) {
     const allowedSections = new Set(['team', 'social', 'chat', 'campaigns', 'performance']);
     const section = allowedSections.has(state.marketingSection) ? state.marketingSection : 'team';
     const canManageTeam = uiCan('team:manage');
-    const canManageCampaigns = uiCan('marketing:manage');
     return renderMarketingHtml(state.config, stats, {
       chartData: state.dashboardChartData,
       entities: visibleEntities,
@@ -942,15 +1037,16 @@ export function initApp(rootEl = null, options = {}) {
         consent: state.chatValues.consentimiento,
         message: state.chatValues.mensaje,
         response: state.chatResponse,
+        answeringId: state.answeringChatId,
+        answerValue: state.chatAnswerValue,
+        answerError: state.chatAnswerError,
       },
       campaigns: {
         campaignForm: state.campaignForm,
         editingCampaignId: state.editingCampaignId,
-        readOnly: !canManageCampaigns,
       },
       selectedCampaignId: state.selectedCampaignId,
       currentUserId: state.currentUser?.id || null,
-      canStopAnyCampaign: uiCan('campaign:stop_any'),
       role: state.role,
       authEnabled: state.authEnabled,
     });
@@ -1241,6 +1337,7 @@ export function initApp(rootEl = null, options = {}) {
   // -- Main render -------------------------------------------------------
 
   function render() {
+    const focusDescriptor = captureFocusDescriptor(rootEl);
     refreshData();
     state.dashboardChartData = computeDashboardChartData({
       entities: activeEntities(),
@@ -1304,6 +1401,7 @@ export function initApp(rootEl = null, options = {}) {
 
     applyPermissionFilters();
     applyExecutiveLabels();
+    restoreFocus(rootEl, focusDescriptor);
 
     if (state.view === 'manage' && state.manageTab === 'entity') {
       const editing = state.editingEntityId
@@ -1326,8 +1424,10 @@ export function initApp(rootEl = null, options = {}) {
   function updateSearchResults() {
     const resultsEl = rootEl.querySelector('#search-results');
     if (!resultsEl) return;
-    resultsEl.innerHTML = renderEntityListHtml(currentSearchResults(), state.config, {
+    const results = currentSearchResults();
+    resultsEl.innerHTML = renderEntityListHtml(results, state.config, {
       archived: state.clientStatusFilter === 'archived',
+      ticketMeta: ticketMetaForEntities(results),
     });
     applyPermissionFilters();
   }
@@ -1723,38 +1823,43 @@ export function initApp(rootEl = null, options = {}) {
     state.editingSocialId = null;
     state.campaignForm = {};
     state.editingCampaignId = null;
+    state.answeringChatId = null;
+    state.chatAnswerValue = '';
+    state.chatAnswerError = '';
   }
 
-  function persistMarketingConfig() {
+  function persistMarketingConfig(proposedConfig) {
     try {
-      saveMarketingConfig(state.marketingConfig);
+      saveMarketingConfig(proposedConfig);
     } catch (err) {
-      if (err?.message === MESSAGES.permissionDenied) return showPermissionDenied();
+      if (err?.message === MESSAGES.permissionDenied) {
+        showPermissionDenied();
+        return false;
+      }
       throw err;
     }
     refreshData();
+    return true;
   }
 
   function handleTeamSubmit(formEl) {
     const values = formValues(formEl);
     const teams = [...(state.marketingConfig.salesTeams || [])];
-    if (state.editingTeamId) {
-      state.marketingConfig.salesTeams = teams.map((team) =>
-        team.id === state.editingTeamId
-          ? { ...team, name: String(values.teamName || '').trim() }
-          : team
-      );
-    } else {
-      state.marketingConfig.salesTeams = [
-        ...teams,
-        {
-          id: `team_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          name: String(values.teamName || '').trim(),
-          members: [],
-        },
-      ];
-    }
-    persistMarketingConfig();
+    const salesTeams = state.editingTeamId
+      ? teams.map((team) =>
+          team.id === state.editingTeamId
+            ? { ...team, name: String(values.teamName || '').trim() }
+            : team
+        )
+      : [
+          ...teams,
+          {
+            id: `team_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: String(values.teamName || '').trim(),
+            members: [],
+          },
+        ];
+    if (!persistMarketingConfig({ ...state.marketingConfig, salesTeams })) return render();
     resetMarketingForms();
     render();
   }
@@ -1789,8 +1894,9 @@ export function initApp(rootEl = null, options = {}) {
       }
       return { ...team, members };
     });
-    state.marketingConfig.salesTeams = updatedTeams;
-    persistMarketingConfig();
+    if (!persistMarketingConfig({ ...state.marketingConfig, salesTeams: updatedTeams })) {
+      return render();
+    }
     resetMarketingForms();
     render();
   }
@@ -1817,10 +1923,18 @@ export function initApp(rootEl = null, options = {}) {
   function handleCampaignSubmit(formEl) {
     const values = formValues(formEl);
     const campaigns = state.marketingConfig.campaigns || [];
-    state.marketingConfig.campaigns = state.editingCampaignId
+    const proposedCampaigns = state.editingCampaignId
       ? updateCampaign(state.editingCampaignId, values, campaigns)
-      : createCampaign(values, campaigns);
-    persistMarketingConfig();
+      : createCampaign(
+          {
+            ...values,
+            ...(state.currentUser?.id ? { createdByUserId: state.currentUser.id } : {}),
+          },
+          campaigns
+        );
+    if (!persistMarketingConfig({ ...state.marketingConfig, campaigns: proposedCampaigns })) {
+      return render();
+    }
     resetMarketingForms();
     render();
   }
@@ -1861,6 +1975,31 @@ export function initApp(rootEl = null, options = {}) {
           : err?.errors
             ? Object.values(err.errors).join(' ')
             : 'No se pudo registrar el mensaje.';
+    }
+    render();
+  }
+
+  function handleChatAnswerSubmit(formEl) {
+    const id = formEl.dataset.id || state.answeringChatId;
+    const answer = String(new FormData(formEl).get('respuesta') || '').trim();
+    if (!id) return;
+    if (!uiCan('chat:answer')) return showPermissionDenied();
+    if (!answer) {
+      state.chatAnswerValue = '';
+      state.chatAnswerError = MESSAGES.required;
+      render();
+      return;
+    }
+    try {
+      markChatAnswered(id, { respuesta: answer });
+      state.answeringChatId = null;
+      state.chatAnswerValue = '';
+      state.chatAnswerError = '';
+      state.chatResponse = 'Respuesta registrada.';
+      refreshData();
+    } catch (err) {
+      state.chatAnswerError = err?.message || 'No se pudo registrar la respuesta.';
+      state.chatAnswerValue = answer;
     }
     render();
   }
@@ -2111,6 +2250,22 @@ export function initApp(rootEl = null, options = {}) {
         break;
       case 'marketing-section':
         state.marketingSection = target.dataset.section;
+        state.answeringChatId = null;
+        state.chatAnswerValue = '';
+        state.chatAnswerError = '';
+        render();
+        break;
+      case 'answer-chat':
+        if (!uiCan('chat:answer')) return showPermissionDenied();
+        state.answeringChatId = target.dataset.id || null;
+        state.chatAnswerValue = '';
+        state.chatAnswerError = '';
+        render();
+        break;
+      case 'cancel-answer-chat':
+        state.answeringChatId = null;
+        state.chatAnswerValue = '';
+        state.chatAnswerError = '';
         render();
         break;
       case 'edit-team': {
@@ -2123,14 +2278,15 @@ export function initApp(rootEl = null, options = {}) {
         render();
         break;
       }
-      case 'delete-team':
-        state.marketingConfig.salesTeams = (state.marketingConfig.salesTeams || []).filter(
+      case 'delete-team': {
+        const salesTeams = (state.marketingConfig.salesTeams || []).filter(
           (team) => team.id !== target.dataset.id
         );
-        persistMarketingConfig();
+        if (!persistMarketingConfig({ ...state.marketingConfig, salesTeams })) break;
         resetMarketingForms();
         render();
         break;
+      }
       case 'cancel-team-edit':
         state.editingTeamId = null;
         state.teamFormValues = {};
@@ -2147,8 +2303,8 @@ export function initApp(rootEl = null, options = {}) {
         render();
         break;
       }
-      case 'delete-member':
-        state.marketingConfig.salesTeams = (state.marketingConfig.salesTeams || []).map((team) =>
+      case 'delete-member': {
+        const salesTeams = (state.marketingConfig.salesTeams || []).map((team) =>
           team.id === target.dataset.teamId
             ? {
                 ...team,
@@ -2156,10 +2312,11 @@ export function initApp(rootEl = null, options = {}) {
               }
             : team
         );
-        persistMarketingConfig();
+        if (!persistMarketingConfig({ ...state.marketingConfig, salesTeams })) break;
         resetMarketingForms();
         render();
         break;
+      }
       case 'cancel-member-edit':
         state.editingMemberId = null;
         state.memberFormValues = {};
@@ -2194,7 +2351,7 @@ export function initApp(rootEl = null, options = {}) {
         const campaign = (state.marketingConfig.campaigns || []).find(
           (candidate) => candidate.id === target.dataset.id
         );
-        if (!campaign) break;
+        if (!campaign || !canEditCampaign(campaign)) return showPermissionDenied();
         state.editingCampaignId = campaign.id;
         state.campaignForm = { ...campaign };
         render();
@@ -2204,24 +2361,9 @@ export function initApp(rootEl = null, options = {}) {
         const campaign = (state.marketingConfig.campaigns || []).find(
           (item) => item.id === target.dataset.id
         );
-        const ownerId =
-          campaign?.ownerId ||
-          campaign?.createdByUserId ||
-          campaign?.creatorId ||
-          campaign?.userId ||
-          '';
-        const allowed =
-          uiCan('campaign:stop_any') ||
-          uiCan('campaign:stop_own', {
-            userId: state.currentUser?.id,
-            campaignOwnerId: ownerId,
-          });
-        if (!allowed) return showPermissionDenied();
-        state.marketingConfig.campaigns = stopCampaign(
-          target.dataset.id,
-          state.marketingConfig.campaigns || []
-        );
-        persistMarketingConfig();
+        if (!campaign || !canStopCampaign(campaign)) return showPermissionDenied();
+        const campaigns = stopCampaign(target.dataset.id, state.marketingConfig.campaigns || []);
+        if (!persistMarketingConfig({ ...state.marketingConfig, campaigns })) break;
         resetMarketingForms();
         render();
         break;
@@ -2290,6 +2432,9 @@ export function initApp(rootEl = null, options = {}) {
     } else if (event.target.id === 'chat-form') {
       event.preventDefault();
       handleChatSubmit(event.target);
+    } else if (event.target.matches?.('.chat-answer-form')) {
+      event.preventDefault();
+      handleChatAnswerSubmit(event.target);
     } else if (event.target.id === 'user-form') {
       event.preventDefault();
       handleUserSubmit(event.target);
@@ -2338,6 +2483,10 @@ export function initApp(rootEl = null, options = {}) {
       updateSearchResults();
     }
     if (event.target.id === 'ticket-client-search') onTicketClientSearch(event.target);
+    if (event.target.matches?.('.chat-answer-form [name="respuesta"]')) {
+      state.chatAnswerValue = event.target.value;
+      state.chatAnswerError = '';
+    }
     const ticketForm = event.target.closest?.('#ticket-form');
     if (ticketForm && event.target.name) {
       state.ticketValues = {

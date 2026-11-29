@@ -306,6 +306,7 @@ describe('Atribución del creador de campañas (FR-086/FR-098)', () => {
     saveMarketingConfig({ ...loadMarketingConfig(), campaigns });
     expect(loadMarketingConfig().campaigns[0].createdByUserId).toBe(creator.id);
 
+    await signIn('gerente');
     updateUser(creator.id, { rank: 'n1_support' });
     expect(loadMarketingConfig().campaigns[0].createdByUserId).toBe(creator.id);
 

@@ -1,3 +1,4 @@
+import { assertPermission } from './auth/permissions.js';
 import { MESSAGES } from './utils/messages.js';
 
 const USERS_KEY = 'erp_users';
@@ -68,6 +69,17 @@ export function ensureSeedUsers() {
   );
 }
 
+export function ensureDemoUser(username, rank) {
+  const key = normalizeUsername(username);
+  const users = listUsers();
+  const existing = users.find((user) => normalizeUsername(user.username) === key);
+  if (existing) return existing;
+  const user = buildUser(username, rank);
+  users.push(user);
+  writeJson(USERS_KEY, users);
+  return user;
+}
+
 export function listUsers() {
   const users = readJson(USERS_KEY, []);
   if (!Array.isArray(users)) return [];
@@ -115,6 +127,11 @@ export function getCurrentUser() {
   );
 }
 
+function assertCanManageUsers() {
+  const user = getCurrentUser();
+  if (user) assertPermission(user.rank, 'users:manage');
+}
+
 export async function login(userId) {
   ensureSeedUsers();
   const user = listUsers().find(
@@ -147,6 +164,7 @@ export function touchSession() {
 }
 
 export function createUser(values = {}) {
+  assertCanManageUsers();
   const username = String(values.username || '').trim();
   const rank = String(values.rank || '').trim();
   if (!username || !rank) throw new Error(MESSAGES.required);
@@ -161,6 +179,7 @@ export function createUser(values = {}) {
 }
 
 export function updateUser(id, updates = {}) {
+  assertCanManageUsers();
   const users = listUsers();
   const user = users.find((candidate) => candidate.id === id);
   if (!user) return null;

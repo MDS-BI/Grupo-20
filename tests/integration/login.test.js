@@ -224,7 +224,10 @@ describe('Inicio de sesión por botones y sesión persistente', () => {
     mount();
     expect(document.querySelector('#current-user').textContent).toBe('ventas');
 
+    const ventasSession = localStorage.getItem('erp_session');
+    await signIn('gerente');
     deactivateUser(user.id);
+    localStorage.setItem('erp_session', ventasSession);
     app.navigate('search');
 
     await vi.waitFor(() => expect(document.querySelector('.login-view')).toBeTruthy());
@@ -240,7 +243,10 @@ describe('Inicio de sesión por botones y sesión persistente', () => {
     );
 
     const user = listUsers().find((candidate) => candidate.usernameKey === 'ventas');
+    const ventasSession = localStorage.getItem('erp_session');
+    await signIn('gerente');
     updateUser(user.id, { rank: 'n3_marketing' });
+    localStorage.setItem('erp_session', ventasSession);
     app.navigate('search');
 
     expect(document.querySelector('#current-rank').textContent).toBe(

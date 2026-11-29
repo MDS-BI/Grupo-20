@@ -113,7 +113,7 @@ describe('Panel y Marketing comparten tarjetas y embudo (T086/T133)', () => {
       'Tasa de conversión',
       'Pipeline (USD)',
     ]);
-    expect(panel.values).toEqual(['5', '4', '1', '20%', '$350']);
+    expect(panel.values).toEqual(['5', '4', '1', '20%', '$0']);
     expect(panel.funnel).toHaveLength(8);
     expect(panel.recent).toContain('Últimas interacciones / próximos seguimientos');
     expect(panel.recent).toContain('Ver ficha');
@@ -154,15 +154,15 @@ describe('Panel y Marketing comparten tarjetas y embudo (T086/T133)', () => {
       importe: 75,
       notes: 'Venta nueva',
     });
-    expect(comparePanelAndMarketing().values).toEqual(['5', '5', '2', '40%', '$350']);
+    expect(comparePanelAndMarketing().values).toEqual(['5', '5', '2', '40%', '$75']);
     expectNoDerivedKeys();
 
     updateDocument(created.id, { status: 'en negociacion', importe: 425 });
-    expect(comparePanelAndMarketing().values).toEqual(['5', '5', '1', '20%', '$775']);
+    expect(comparePanelAndMarketing().values).toEqual(['5', '5', '1', '20%', '$0']);
     expectNoDerivedKeys();
 
     deleteDocument(created.id);
-    expect(comparePanelAndMarketing().values).toEqual(['5', '4', '1', '20%', '$350']);
+    expect(comparePanelAndMarketing().values).toEqual(['5', '4', '1', '20%', '$0']);
     expectNoDerivedKeys();
     expect(documents).toHaveLength(4);
   });

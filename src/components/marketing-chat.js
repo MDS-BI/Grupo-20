@@ -12,6 +12,9 @@ export function renderMarketingChatHtml({
   consent = false,
   message = '',
   response = '',
+  answeringId = null,
+  answerValue = '',
+  answerError = '',
   publicView = false,
   role = 'visitor',
   authEnabled = false,
@@ -53,14 +56,27 @@ export function renderMarketingChatHtml({
                 .map((doc) => {
                   const answered =
                     doc.respondida === true || (doc.respuesta && String(doc.respuesta).trim());
+                  const answering = canAnswer && !answered && answeringId === doc.id;
+                  const id = escapeHtml(doc.id || '');
                   return `
-              <p class="chat-message"><strong>${escapeHtml(doc.mensaje || doc.notes || '')}</strong>${
+              <div class="chat-message"><strong>${escapeHtml(doc.mensaje || doc.notes || '')}</strong>${
                 doc.respuesta ? `<span>${escapeHtml(doc.respuesta)}</span>` : ''
               }${
-                canAnswer && !answered
-                  ? `<button type="button" data-action="answer-chat" data-id="${escapeHtml(doc.id || '')}">Responder</button>`
-                  : ''
-              }</p>`;
+                answering
+                  ? `<form class="marketing-form chat-answer-form" data-id="${id}">
+                      <label>Respuesta<textarea name="respuesta" required>${escapeHtml(answerValue)}</textarea></label>
+                      ${
+                        answerError
+                          ? `<p class="form-error chat-answer-error" role="alert">${escapeHtml(answerError)}</p>`
+                          : ''
+                      }
+                      <button type="submit">Guardar respuesta</button>
+                      <button type="button" data-action="cancel-answer-chat" data-id="${id}">Cancelar</button>
+                    </form>`
+                  : canAnswer && !answered
+                    ? `<button type="button" data-action="answer-chat" data-id="${id}">Responder</button>`
+                    : ''
+              }</div>`;
                 })
                 .join('')
             : '<p class="empty-state">Aún no hay mensajes en esta conversación.</p>'

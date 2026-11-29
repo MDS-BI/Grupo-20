@@ -708,13 +708,17 @@ describe('Permisos aplicados a storage con sesión íntegra', () => {
     expect(deleteEntity(entity.id)).toMatchObject({ deletedDocumentCount: 0 });
   });
 
-  it('aplica un cambio de rango a la siguiente mutación sin renovar la sesión', () => {
+  it('aplica un cambio de rango a la siguiente mutación sin renovar la sesión', async () => {
     const camila = listUsers().find((user) => user.usernameKey === 'gerente');
+    const admin = await createUser({ username: 'admin.temporal', rank: 'n4_manager' });
+    const camilaSession = localStorage.getItem('erp_session');
 
     updateUser(camila.id, { rank: 'n1_support' });
     expect(() => addEntity({ name: 'Denegada', code: 'DEN-1' })).toThrow(DENIAL_MESSAGE);
 
+    await signIn(admin.username);
     updateUser(camila.id, { rank: 'n4_manager' });
+    localStorage.setItem('erp_session', camilaSession);
     expect(() => addEntity({ name: 'Permitida', code: 'PER-1' })).not.toThrow();
   });
 

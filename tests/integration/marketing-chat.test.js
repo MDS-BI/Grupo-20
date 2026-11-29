@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { initApp } from '../../src/app.js';
 import { MODULE_CONFIG, setActiveConfig } from '../../src/module-config.js';
-import { addEntity, loadEntities } from '../../src/storage.js';
+import { addDocument, addEntity, loadEntities } from '../../src/storage.js';
 import { formatRut } from '../../src/seed.js';
 
 const FAQ_QUESTION = '¿Cómo puedo agendar una reunión?';
@@ -273,5 +273,27 @@ describe('Chat en Marketing (T105)', () => {
     expect(history.textContent).toContain(FAQ_QUESTION);
     expect(history.textContent).toContain(FAQ_ANSWER);
     expect(history.textContent).toContain('Canal: chat');
+  });
+
+  it('mantiene el foco y el borrador al responder desde la interfaz', () => {
+    const pending = addDocument({
+      entity_id: entity.entity_id,
+      canal: 'chat',
+      tipo_interaccion: 'consulta',
+      notes: 'Consulta sin responder',
+      status: 'pendiente',
+    });
+    app.navigate('marketing');
+    openMarketingChat();
+    document.querySelector(`[data-action="answer-chat"][data-id="${pending.id}"]`).click();
+    const textarea = document.querySelector('.chat-answer-form [name="respuesta"]');
+    textarea.focus();
+    textarea.value = 'Borrador sin enviar';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    app.navigate('marketing');
+
+    const fresh = document.querySelector('.chat-answer-form [name="respuesta"]');
+    expect(fresh.value).toBe('Borrador sin enviar');
+    expect(document.activeElement).toBe(fresh);
   });
 });

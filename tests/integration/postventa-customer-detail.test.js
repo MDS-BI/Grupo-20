@@ -11,6 +11,8 @@ import {
   EntityHasRecordsError,
   loadDocuments,
   loadEntities,
+  saveDocuments,
+  saveEntities,
   setStorageAuthEnforced,
 } from '../../src/storage.js';
 
@@ -20,9 +22,9 @@ function setSearch(search = '') {
   window.history.replaceState({}, '', `${window.location.pathname}${search}`);
 }
 
-function mount() {
+function mount(options = {}) {
   document.body.innerHTML = '<div id="app"></div>';
-  app = initApp(document.getElementById('app'), { rawConfig: null });
+  app = initApp(document.getElementById('app'), { rawConfig: null, ...options });
   return app;
 }
 
@@ -167,5 +169,53 @@ describe('Tickets en la ficha del cliente (T200)', () => {
     expect(() => deleteEntity(entity.id)).toThrow(EntityHasRecordsError);
     expect(loadEntities().some((item) => item.id === entity.id)).toBe(true);
     expect(loadDocuments().filter((doc) => doc.entity_id === entity.entity_id)).toHaveLength(1);
+  });
+
+  it('filtra tickets en la ficha por ejecutivo de ventas y los oculta a Marketing', async () => {
+    setActiveConfig(DEFAULT_CONFIG);
+    const entity = {
+      id: 'ent-a9',
+      entity_id: 'CLI-A9',
+      name: 'Cliente A9',
+      code: 'PV-A9',
+      targetDate: '1980-01-01',
+      ownerId: 'user-otro',
+      ejecutivo_asignado: 'Sin asignar',
+    };
+    saveEntities([entity]);
+    saveDocuments([
+      {
+        id: 'sale-a9',
+        entity_id: entity.entity_id,
+        status: 'cerrado ganado',
+        assignedUserIdAtSale: 'user-ventas',
+      },
+      {
+        id: 'ticket-a9',
+        entity_id: entity.entity_id,
+        ticket: true,
+        asunto: 'Ticket del ejecutivo',
+        categoria: 'soporte_tecnico',
+        prioridad: 'media',
+        status: 'Abierto',
+      },
+    ]);
+
+    await signIn('ventas');
+    setSearch('?view=search');
+    mount({ enableAuth: true });
+    app.navigate('search');
+    expect(app.getState().role).toBe('n2_sales');
+    expect(app.getState().documents).toHaveLength(2);
+    document.querySelector('[data-action="view-entity"]').click();
+    expect(app.getState().detailEntityId).toBe(entity.entity_id);
+    expect(document.querySelector('.entity-detail-postventa').textContent).toContain(
+      'Ticket del ejecutivo'
+    );
+
+    await signIn('marketing');
+    app.navigate('search');
+    document.querySelector('[data-action="view-entity"]').click();
+    expect(document.querySelector('.entity-detail-postventa')).toBeNull();
   });
 });

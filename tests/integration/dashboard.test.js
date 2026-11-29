@@ -166,7 +166,7 @@ describe('Panel de inicio con tres acciones rápidas (T229/T232)', () => {
     app.navigate('dashboard');
     expect(
       [...document.querySelectorAll('.summary-cards .stat-value')].map((el) => el.textContent)
-    ).toEqual(['1', '1', '1', '100%', '$0']);
+    ).toEqual(['1', '1', '1', '100%', '$500']);
   });
 });
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PERMISSION_MATRIX, ROLES, assertPermission, can } from '../../src/auth/permissions.js';
+import {
+  PERMISSION_MATRIX,
+  ROLES,
+  assertPermission,
+  can,
+  documentTypeFor,
+} from '../../src/auth/permissions.js';
 
 const CANONICAL_ACTIONS = [
   'panel:view',
@@ -222,6 +228,19 @@ describe('Acciones con contexto de propiedad', () => {
     expect(
       can('n3_marketing', 'campaign:stop_own', { userId: 'user-ana', ownerId: 'user-ana' })
     ).toBe(false);
+  });
+
+  it('limita los documentos de N3 a interacciones de redes cuando hay contexto', () => {
+    expect(can('n3_marketing', 'document:create', { documentType: 'social' })).toBe(true);
+    expect(can('n3_marketing', 'document:delete', { documentType: 'social' })).toBe(true);
+    expect(can('n3_marketing', 'document:edit_any', { documentType: 'ticket' })).toBe(false);
+    expect(can('n3_marketing', 'document:create', { documentType: 'commercial' })).toBe(false);
+    expect(can('n3_marketing', 'document:delete', { documentType: 'chat' })).toBe(false);
+    expect(documentTypeFor({ canal: 'redes' })).toBe('social');
+    expect(documentTypeFor({ plataforma: 'Instagram' })).toBe('social');
+    expect(documentTypeFor({ ticket: true })).toBe('ticket');
+    expect(documentTypeFor({ canal: 'chat' })).toBe('chat');
+    expect(documentTypeFor({})).toBeNull();
   });
 
   it('aplica las reglas de propiedad también a N4', () => {

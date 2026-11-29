@@ -132,4 +132,38 @@ describe('Llamadas directas a storage con sesión íntegra sin permisos', () => 
     expect(loadEntities().some((item) => item.id === entity.id)).toBe(false);
     expect(loadDocuments().some((item) => item.id === document.id)).toBe(false);
   });
+
+  it('limita a N3 a crear, editar y eliminar solo interacciones de redes', async () => {
+    await signIn('gerente');
+    const social = addDocument({
+      entity_id: 'CLI-VICTIMA',
+      canal: 'redes',
+      plataforma: 'Instagram',
+      tipo_interaccion: 'Comentario',
+    });
+    const sale = addDocument({ entity_id: 'CLI-VICTIMA', notes: 'Venta' });
+    const ticket = {
+      id: 'doc-ticket',
+      entity_id: 'CLI-VICTIMA',
+      ticket: true,
+      asunto: 'Falla',
+      categoria: 'soporte_tecnico',
+      prioridad: 'media',
+      status: 'Abierto',
+    };
+    saveDocuments([...loadDocuments(), ticket]);
+    await signIn('marketing');
+
+    expect(updateDocument(social.id, { notes: 'Actualizada' })).toMatchObject({
+      notes: 'Actualizada',
+    });
+    expect(deleteDocument(social.id)).toBeUndefined();
+    expect(() => addDocument({ entity_id: 'CLI-VICTIMA', importe: 100 })).toThrow(DENIAL_MESSAGE);
+    expect(() => updateDocument(sale.id, { notes: 'Manipulada' })).toThrow(DENIAL_MESSAGE);
+    expect(() => updateDocument(ticket.id, { notes: 'Manipulado' })).toThrow(DENIAL_MESSAGE);
+    expect(() => deleteDocument(sale.id)).toThrow(DENIAL_MESSAGE);
+    expect(() => deleteDocument(ticket.id)).toThrow(DENIAL_MESSAGE);
+    expect(loadDocuments().some((item) => item.id === sale.id)).toBe(true);
+    expect(loadDocuments().some((item) => item.id === ticket.id)).toBe(true);
+  });
 });

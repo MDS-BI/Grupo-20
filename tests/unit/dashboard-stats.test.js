@@ -28,6 +28,10 @@ function cards() {
   }));
 }
 
+function cardValue(label) {
+  return cards().find((card) => card.label === label)?.value;
+}
+
 function createClient() {
   return addEntity({
     name: 'Acme',
@@ -71,12 +75,17 @@ describe('panel de CRM Comercial sin datos de demostración', () => {
   it('recalcula los indicadores al crear y archivar registros reales', () => {
     const app = initApp(document.getElementById('app'));
     const client = createClient();
-    addDocument({ entity_id: client.entity_id, status: 'cerrado ganado', startDate: '2026-10-01' });
+    addDocument({
+      entity_id: client.entity_id,
+      status: 'cerrado ganado',
+      startDate: '2026-10-01',
+      importe: 250,
+    });
     addDocument({
       entity_id: client.entity_id,
       status: 'en negociacion',
       startDate: '2026-10-02',
-      importe: 250,
+      importe: 999,
     });
     app.navigate('dashboard');
 
@@ -94,6 +103,30 @@ describe('panel de CRM Comercial sin datos de demostración', () => {
     archiveEntity(client.id);
     app.navigate('dashboard');
     expect(cards().map((card) => card.value)).toEqual(['0', '0', '0', '0%', '$0']);
+    app.destroy();
+  });
+
+  it('excluye del Pipeline oportunidades abiertas y documentos de entidades archivadas', () => {
+    const app = initApp(document.getElementById('app'));
+    const activeClient = createClient();
+    const archivedClient = addEntity({
+      name: 'Archivada',
+      code: 'AC-2',
+      targetDate: '1980-05-05',
+      rut: '22.222.222-2',
+      canal_contacto: 'llamada',
+      contacto_telefono: '+56912345679',
+    });
+    addDocument({ entity_id: activeClient.entity_id, status: 'cerrado ganado', importe: 400 });
+    addDocument({ entity_id: activeClient.entity_id, status: 'en negociacion', importe: 9999 });
+    addDocument({ entity_id: archivedClient.entity_id, status: 'cerrado ganado', importe: 7777 });
+    archiveEntity(archivedClient.id);
+    app.navigate('dashboard');
+
+    expect(cardValue('Pipeline (USD)')).toBe('$400');
+    expect(cardValue('Cerrado ganado')).toBe('1');
+    expect(cardValue('Tasa de conversión')).toBe('100%');
+    expect(cardValue('Interacciones')).toBe('2');
     app.destroy();
   });
 });
@@ -116,7 +149,7 @@ describe('etiquetas del embudo sin migrar estados persistidos (T270)', () => {
     );
     expect(stats.funnel.find((step) => step.status === 'en negociacion').count).toBe(1);
     expect(stats.wonDocuments).toBe(0);
-    expect(stats.pipelineTotal).toBe(250);
+    expect(stats.pipelineTotal).toBe(0);
     expect(documents[0].status).toBe('en negociacion');
     expect(config.statusLifecycle.pendingStates).toEqual(
       MODULE_CONFIG.statusLifecycle.pendingStates

@@ -15,6 +15,7 @@ import { getConfig } from './module-config.js';
 import { transitionStage } from './utils/marketing-stage.js';
 import { runAutomationRules } from './utils/marketing-automation.js';
 import { normalizeMarketingConfig } from './utils/marketing-config.js';
+import { campaignOwnerId } from './utils/marketing-campaigns.js';
 import {
   DEFAULT_POSTVENTA_CONFIG,
   isTicket,
@@ -32,7 +33,7 @@ import {
   validateCatalogService,
 } from './utils/catalog.js';
 import { getCurrentUser, listUsers, resolveExecutive } from './auth.js';
-import { assertPermission, can } from './auth/permissions.js';
+import { assertPermission, can, documentTypeFor } from './auth/permissions.js';
 
 const ENTITIES_KEY = 'erp_entities';
 const DOCUMENTS_KEY = 'erp_documents';
@@ -88,7 +89,12 @@ function currentUser() {
   }
 }
 
-const PUBLIC_ACTIONS = new Set(['entity:create', 'document:create', 'document:edit_own']);
+const PUBLIC_ACTIONS = new Set([
+  'entity:create',
+  'document:create',
+  'document:edit_own',
+  'chat:answer',
+]);
 
 function authorize(action, context = {}, { actor = '' } = {}) {
   const user = currentUser();
@@ -112,7 +118,7 @@ function authorizeOwnOrAny(record, ownAction, anyAction, options = {}) {
   const hasAssignment = Boolean(assigned) && assigned !== 'Sin asignar';
   const ownerId = hasAssignment ? assigned : record?.ownerId || null;
   const owns = Boolean(ownerId) && ownerId === user?.id;
-  authorize(owns ? ownAction : anyAction, { ownerId }, options);
+  authorize(owns ? ownAction : anyAction, { ...(options.context || {}), ownerId }, options);
 }
 
 function writeEntities(entities) {
@@ -142,6 +148,10 @@ function isChatAnswerUpdate(existing, updates) {
   );
 }
 
+function documentTypeOf(document) {
+  return documentTypeFor(document) || 'commercial';
+}
+
 function publicActorFor(action, payload = {}, options = {}) {
   if (options.actor === 'public') return 'public';
   if (currentUser() || !storageAuthEnforced) return '';
@@ -168,7 +178,11 @@ export function loadDocuments() {
 }
 
 export function saveDocuments(documents) {
-  authorize('document:edit_any');
+  const types = [...new Set((documents || []).map(documentTypeOf))];
+  const scopedTypes = types.length ? types : ['commercial'];
+  for (const documentType of scopedTypes) {
+    authorize('document:edit_any', { documentType });
+  }
   writeDocuments(documents);
 }
 
@@ -228,8 +242,121 @@ function sanitizeSalesTeamUsers(value) {
   };
 }
 
+function stableValue(value) {
+  if (Array.isArray(value)) return `[${value.map(stableValue).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableValue(value[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function recordsById(records) {
+  const map = new Map();
+  let anonymous = 0;
+  for (const record of Array.isArray(records) ? records : []) {
+    const id = record?.id ?? `__anon_${anonymous}`;
+    if (record?.id === undefined) anonymous += 1;
+    map.set(id, record);
+  }
+  return map;
+}
+
+function sameRecord(left, right, ignoredKeys = []) {
+  const ignored = new Set(ignoredKeys);
+  const keys = new Set([...Object.keys(left || {}), ...Object.keys(right || {})]);
+  for (const key of ignored) keys.delete(key);
+  return [...keys].every(
+    (key) => stableValue(left?.[key] ?? null) === stableValue(right?.[key] ?? null)
+  );
+}
+
+function sameRecordsById(before, after) {
+  const beforeMap = recordsById(before);
+  const afterMap = recordsById(after);
+  if (beforeMap.size !== afterMap.size) return false;
+  for (const [id, record] of beforeMap) {
+    const candidate = afterMap.get(id);
+    if (!candidate || !sameRecord(record, candidate)) return false;
+  }
+  return true;
+}
+
+const CAMPAIGN_AUDIT_FIELDS = [
+  'id',
+  'createdAt',
+  'updatedAt',
+  'createdByUserId',
+  'ownerId',
+  'creatorId',
+  'userId',
+];
+
+function assertAuditFieldsPreserved(before, after) {
+  for (const field of CAMPAIGN_AUDIT_FIELDS) {
+    if (stableValue(before?.[field] ?? null) !== stableValue(after?.[field] ?? null)) {
+      throw new Error(MESSAGES.permissionDenied);
+    }
+  }
+}
+
+function authorizeAny(actions, context = {}) {
+  let denial = null;
+  for (const action of actions) {
+    try {
+      authorize(action, context);
+      return;
+    } catch (error) {
+      if (error?.message !== MESSAGES.permissionDenied) throw error;
+      denial = error;
+    }
+  }
+  throw denial || new Error(MESSAGES.permissionDenied);
+}
+
+function authorizeMarketingConfigChange(stored = {}, proposed = {}) {
+  const user = currentUser();
+  if (!user && !storageAuthEnforced) return;
+  if (!sameRecordsById(stored.salesTeams, proposed.salesTeams)) {
+    authorize('team:manage');
+  }
+
+  const before = recordsById(stored.campaigns);
+  const after = recordsById(proposed.campaigns);
+  for (const [id, campaign] of after) {
+    const prior = before.get(id);
+    const ownerId = campaignOwnerId(campaign) || campaignOwnerId(prior);
+    const context = { campaignOwnerId: ownerId };
+    if (!prior) {
+      authorize('campaign:create', context);
+      const declaredOwner = campaignOwnerId(campaign);
+      if (declaredOwner && declaredOwner !== user?.id) {
+        authorizeAny(['campaign:stop_any'], { campaignOwnerId: declaredOwner });
+      }
+      continue;
+    }
+    assertAuditFieldsPreserved(prior, campaign);
+    if (sameRecord(prior, campaign)) continue;
+    const onlyStatusChanged =
+      sameRecord(prior, campaign, ['status']) &&
+      stableValue(prior?.status ?? null) !== stableValue(campaign?.status ?? null);
+    if (onlyStatusChanged && campaign.status === 'detenida') {
+      authorizeAny(['campaign:stop_any', 'campaign:stop_own'], context);
+    } else {
+      authorize('campaign:edit_own', context);
+    }
+  }
+  for (const id of before.keys()) {
+    if (!after.has(id)) throw new Error(MESSAGES.permissionDenied);
+  }
+}
+
 export function saveMarketingConfig(value) {
   authorize('marketing:manage');
+  const stored = loadMarketingConfig();
+  authorizeMarketingConfigChange(stored, value || {});
   writeJson(MARKETING_CONFIG_KEY, sanitizeSalesTeamUsers(value));
 }
 
@@ -840,7 +967,12 @@ export function addDocument(
     { ...data, _linkedEntity: linkedEntity },
     { actor }
   );
-  authorize('document:create', {}, { actor: publicActor });
+  const documentType = documentTypeOf(data);
+  const action =
+    documentType === 'chat' && isChatQueryPayload(data, linkedEntity)
+      ? 'chat:create_query'
+      : 'document:create';
+  authorize(action, { documentType }, { actor: publicActor });
   const documents = loadDocuments();
   const customFieldDefinitions = resolveCustomFieldDefs('document', customFieldDefs);
   const errors = validateDocumentData(data, {
@@ -883,9 +1015,15 @@ export function updateDocument(
   const documents = loadDocuments();
   const existing = documents.find((d) => d.id === id);
   const publicActor = publicActorFor('document:edit_own', { existing, updates }, { actor });
-  authorizeOwnOrAny(existing || {}, 'document:edit_own', 'document:edit_any', {
-    actor: publicActor,
-  });
+  const documentType = documentTypeOf(existing || {});
+  if (isChatAnswerUpdate(existing, updates)) {
+    authorize('chat:answer', { documentType, documentId: id }, { actor: publicActor });
+  } else {
+    authorizeOwnOrAny(existing || {}, 'document:edit_own', 'document:edit_any', {
+      actor: publicActor,
+      context: { documentType },
+    });
+  }
   if (!existing) throw new ValidationError({ _document: 'El documento ya no existe.' });
   const customFieldDefinitions = resolveCustomFieldDefs('document', customFieldDefs);
   const merged = { ...existing, ...updates };
@@ -917,8 +1055,9 @@ export function updateDocument(
 }
 
 export function deleteDocument(id) {
-  authorize('document:delete');
   const documents = loadDocuments();
+  const document = documents.find((item) => item.id === id);
+  authorize('document:delete', { documentType: documentTypeOf(document || {}) });
   writeDocuments(documents.filter((d) => d.id !== id));
 }
 
@@ -932,7 +1071,12 @@ export function clearAll() {
 }
 
 export function deleteDocumentsForEntity(entityId) {
-  authorize('document:delete');
+  const documents = loadDocuments().filter((document) => document.entity_id === entityId);
+  const types = [...new Set(documents.map(documentTypeOf))];
+  const scopedTypes = types.length ? types : ['commercial'];
+  for (const documentType of scopedTypes) {
+    authorize('document:delete', { documentType });
+  }
   return removeDocumentsForEntity(entityId);
 }
 

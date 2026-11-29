@@ -1,4 +1,4 @@
-import { createUser, listExecutiveUsers, listUsers, normalizeUsername } from './auth.js';
+import { ensureDemoUser, listExecutiveUsers, listUsers, normalizeUsername } from './auth.js';
 import {
   CATALOG_STORAGE_KEY,
   DEFAULT_CATALOG_SERVICES,
@@ -819,7 +819,7 @@ function ensureSalesTeamUsers() {
     for (const member of team.members) {
       const key = normalizeUsername(member.username);
       if (listUsers().some((user) => normalizeUsername(user.username) === key)) continue;
-      createUser({ username: member.username, rank: 'n2_sales' });
+      ensureDemoUser(member.username, 'n2_sales');
       created += 1;
     }
   }

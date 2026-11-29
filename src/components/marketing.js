@@ -7,6 +7,7 @@ import { renderMarketingSocialHtml } from './marketing-social.js';
 import { renderMarketingChatHtml } from './marketing-chat.js';
 import { MESSAGES } from '../utils/messages.js';
 import { can } from '../auth/permissions.js';
+import { campaignOwnerId } from '../utils/marketing-campaigns.js';
 
 const SECTIONS = [
   { key: 'team', label: 'Equipos de ventas y logros' },
@@ -51,9 +52,22 @@ function renderCampaignsHtml({
   documents = [],
   campaignForm = {},
   editingCampaignId = null,
-  readOnly = false,
+  currentUserId = null,
+  role = 'visitor',
+  authEnabled = false,
 } = {}) {
   const campaigns = marketingConfig.campaigns || [];
+  const permissionContext = (campaign) => ({
+    userId: currentUserId,
+    campaignOwnerId: campaignOwnerId(campaign),
+  });
+  const canCreate = !authEnabled || can(role, 'campaign:create');
+  const canEditCampaign = (campaign) =>
+    !authEnabled || can(role, 'campaign:edit_own', permissionContext(campaign));
+  const canStopCampaign = (campaign) =>
+    !authEnabled ||
+    can(role, 'campaign:stop_any', permissionContext(campaign)) ||
+    can(role, 'campaign:stop_own', permissionContext(campaign));
   const history = documents
     .filter((doc) => doc.campaignId)
     .slice()
@@ -65,7 +79,9 @@ function renderCampaignsHtml({
   return `
     <section class="marketing-campaigns marketing-panel">
       <h2>Campañas</h2>
-      <form id="campaign-form" class="marketing-form" novalidate>
+      ${
+        canCreate
+          ? `<form id="campaign-form" class="marketing-form" novalidate>
         <label>Nombre<input name="name" value="${escapeHtml(campaignForm.name || '')}" required /></label>
         <label>Etapa objetivo<select name="stage">${stageOptions(campaignForm.stage || MARKETING_STAGES[0])}</select></label>
         <label>Inicio<input type="date" name="startDate" value="${escapeHtml(campaignForm.startDate || '')}" required /></label>
@@ -85,7 +101,9 @@ function renderCampaignsHtml({
         <label>Notas<textarea name="notes">${escapeHtml(campaignForm.notes || '')}</textarea></label>
         <button type="submit">${editingCampaignId ? 'Guardar campaña' : 'Crear campaña'}</button>
         ${editingCampaignId ? '<button type="button" data-action="cancel-campaign-edit">Cancelar</button>' : ''}
-      </form>
+      </form>`
+          : ''
+      }
       ${
         campaigns.length
           ? `<ul class="campaign-list">${campaigns
@@ -97,8 +115,8 @@ function renderCampaignsHtml({
                   <span>${escapeHtml(campaign.stage)} · ${escapeHtml(campaign.startDate || '')} a ${escapeHtml(campaign.endDate || '')} · ${escapeHtml(campaign.status)}</span>
                 </div>
                 <div class="list-item-actions">
-                  <button type="button" data-action="edit-campaign" data-id="${escapeHtml(campaign.id)}" ${readOnly ? 'disabled' : ''}>Editar</button>
-                  <button type="button" data-action="stop-campaign" data-id="${escapeHtml(campaign.id)}" ${readOnly || campaign.status === 'detenida' ? 'disabled' : ''}>Detener</button>
+                  ${canEditCampaign(campaign) ? `<button type="button" data-action="edit-campaign" data-id="${escapeHtml(campaign.id)}">Editar</button>` : ''}
+                  ${canStopCampaign(campaign) ? `<button type="button" data-action="stop-campaign" data-id="${escapeHtml(campaign.id)}" ${campaign.status === 'detenida' ? 'disabled' : ''}>Detener</button>` : ''}
                 </div>
               </li>`
               )
@@ -173,6 +191,7 @@ export function renderMarketingHtml(config, stats, options = {}) {
     selectedCampaignId = 'all',
     role = 'visitor',
     authEnabled = false,
+    currentUserId = null,
   } = options;
   const hasMarketingAccess =
     !authEnabled ||
@@ -221,7 +240,14 @@ export function renderMarketingHtml(config, stats, options = {}) {
                 authEnabled,
               })
             : section === 'campaigns'
-              ? renderCampaignsHtml({ marketingConfig, documents, ...campaigns })
+              ? renderCampaignsHtml({
+                  marketingConfig,
+                  documents,
+                  ...campaigns,
+                  currentUserId,
+                  role,
+                  authEnabled,
+                })
               : renderPerformanceHtml({ marketingConfig, entities, documents, selectedCampaignId })
     }</div>`;
   return dashboard.replace('</section>', `</section>${navigation}`);

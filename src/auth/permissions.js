@@ -1,4 +1,5 @@
 import { MESSAGES } from '../utils/messages.js';
+import { isTicket } from '../utils/postventa.js';
 
 export const ROLES = Object.freeze([
   'n4_manager',
@@ -58,6 +59,7 @@ export const PERMISSION_MATRIX = Object.freeze({
     'document:create',
     'document:read',
     'document:edit_any',
+    'document:delete',
     'marketing:view',
     'marketing:manage',
     'team:view_all',
@@ -112,6 +114,24 @@ const VIEW_ACTIONS = Object.freeze({
   'users-admin': 'users:manage',
 });
 
+const DOCUMENT_ACTIONS = new Set([
+  'document:create',
+  'document:read',
+  'document:edit_any',
+  'document:edit_own',
+  'document:transition_own',
+  'document:delete',
+]);
+
+export function documentTypeFor(document) {
+  if (!document || typeof document !== 'object') return null;
+  if (isTicket(document)) return 'ticket';
+  const channel = String(document.canal || '').toLowerCase();
+  if (channel === 'chat') return 'chat';
+  if (channel === 'redes' || document.plataforma) return 'social';
+  return null;
+}
+
 function ownershipSatisfied(action, context) {
   if (!action.endsWith('_own')) return true;
   if (context.actor === 'Sistema') return true;
@@ -123,6 +143,11 @@ export function can(role, action, context = {}) {
   if (action === 'permissions:edit') return false;
   const allowed = PERMISSION_MATRIX[role];
   if (!allowed || !allowed.includes(action)) return false;
+  if (role === 'n3_marketing' && DOCUMENT_ACTIONS.has(action)) {
+    const documentType =
+      context.documentType ?? documentTypeFor(context.document || context.record || context);
+    if (documentType && documentType !== 'social') return false;
+  }
   return ownershipSatisfied(action, context);
 }
 

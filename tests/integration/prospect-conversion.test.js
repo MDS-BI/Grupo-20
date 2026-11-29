@@ -6,6 +6,7 @@ import {
   addEntity,
   loadDocuments,
   loadEntities,
+  loadMarketingConfig,
   saveMarketingConfig,
   updateEntityStage,
 } from '../../src/storage.js';
@@ -118,7 +119,8 @@ describe('Conversión de prospectos a Cliente ganado', () => {
       marketing: { ...BASE_CONFIG.marketing, campaigns: [campaign] },
     };
     setActiveConfig(config);
-    saveMarketingConfig({ salesTeams: [], faq: [], campaigns: [campaign] });
+    const storedCampaign = loadMarketingConfig().campaigns.find((item) => item.id === campaign.id);
+    saveMarketingConfig({ salesTeams: [], faq: [], campaigns: [storedCampaign] });
 
     const prospect = addEntity(validClient({ estado_comercial: 'en_proceso' }), {
       customFieldDefs: config.customFields.entity,

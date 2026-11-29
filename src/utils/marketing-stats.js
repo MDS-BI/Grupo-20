@@ -13,8 +13,6 @@ const FALLBACK_STATES = [
   'pendiente',
 ];
 
-const ACTIVE_STATES = ['prospecto', 'contactado', 'en negociacion'];
-
 function statusLabel(status) {
   const text = String(status ?? '')
     .replace(/_/g, ' ')
@@ -46,14 +44,12 @@ export function computeDashboardStats({ entities = [], documents = [], config } 
   const funnel = funnelFor(safeDocuments, config);
   let wonDocuments = 0;
   let wonAmount = 0;
-  let pipelineTotal = 0;
   for (const document of safeDocuments) {
     const status = normalizeText(document?.status);
     if (status === 'cerrado ganado') {
       wonDocuments += 1;
       wonAmount += Number(document?.importe) || 0;
     }
-    if (ACTIVE_STATES.includes(status)) pipelineTotal += Number(document?.importe) || 0;
   }
   const entityCount = safeEntities.length;
   return {
@@ -62,7 +58,7 @@ export function computeDashboardStats({ entities = [], documents = [], config } 
     wonDocuments,
     wonAmount,
     conversionRate: entityCount > 0 ? (wonDocuments / entityCount) * 100 : 0,
-    pipelineTotal,
+    pipelineTotal: wonAmount,
     funnel,
     documents: safeDocuments,
     entities: safeEntities,

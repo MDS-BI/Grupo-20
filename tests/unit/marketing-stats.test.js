@@ -40,11 +40,11 @@ function sampleData() {
   return {
     entities: [{ id: 'e1' }, { id: 'e2' }, { id: 'e3' }],
     documents: [
-      { id: 'd1', status: 'prospecto', importe: 100 },
-      { id: 'd2', status: 'contactado', importe: 200 },
-      { id: 'd3', status: 'en negociacion', importe: 300 },
-      { id: 'd4', status: 'cerrado ganado' },
-      { id: 'd5', status: 'CERRADO GANADO' },
+      { id: 'd1', status: 'prospecto' },
+      { id: 'd2', status: 'contactado' },
+      { id: 'd3', status: 'en negociacion' },
+      { id: 'd4', status: 'cerrado ganado', importe: 400 },
+      { id: 'd5', status: 'CERRADO GANADO', importe: 200 },
       { id: 'd6', status: 'pendiente' },
     ],
     config: CONFIG,
@@ -73,6 +73,27 @@ describe('Estadísticas compartidas del panel y Marketing (T084/T087)', () => {
       { status: 'cerrado perdido', label: 'Cerrado perdido', count: 0 },
       { status: 'pendiente', label: 'Pendiente', count: 1 },
     ]);
+  });
+
+  it('suma al Pipeline solo los importes de documentos cerrado ganado', () => {
+    const stats = computeDashboardStats({
+      entities: [{ id: 'e1' }],
+      documents: [
+        { id: 'open-1', status: 'prospecto', importe: 1000 },
+        { id: 'open-2', status: 'contactado', importe: 2000 },
+        { id: 'open-3', status: 'en negociacion', importe: 3000 },
+        { id: 'won-1', status: 'cerrado ganado', importe: 250 },
+        { id: 'won-2', status: 'CERRADO GANADO', importe: 75 },
+        { id: 'lost', status: 'cerrado perdido', importe: 900 },
+        { id: 'pending', status: 'pendiente', importe: 800 },
+      ],
+      config: CONFIG,
+    });
+
+    expect(stats.pipelineTotal).toBe(325);
+    expect(stats.wonAmount).toBe(325);
+    expect(stats.wonDocuments).toBe(2);
+    expect(stats.conversionRate).toBeCloseTo(200);
   });
 
   it('comparte la misma implementación entre el panel y Marketing sin mutar ni persistir', () => {

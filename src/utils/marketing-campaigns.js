@@ -13,6 +13,12 @@ const EDITABLE_FIELDS = [
   'notes',
 ];
 
+export function campaignOwnerId(campaign) {
+  return (
+    campaign?.ownerId || campaign?.createdByUserId || campaign?.creatorId || campaign?.userId || ''
+  );
+}
+
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
