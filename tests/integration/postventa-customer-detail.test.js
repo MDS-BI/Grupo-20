@@ -54,6 +54,7 @@ describe('Tickets en la ficha del cliente (T200)', () => {
     createTicketDocument({
       entity_id: entity.entity_id,
       asunto: '<script>alert(1)</script>',
+      descripcion: '<i>Descripción con etiquetas</i>',
       categoria: 'facturacion',
       prioridad: 'alta',
       status: 'Resuelto',
@@ -73,12 +74,16 @@ describe('Tickets en la ficha del cliente (T200)', () => {
     expect(section.textContent).toContain('Nota de resolución');
     expect(section.innerHTML).not.toContain('<script>');
     expect(section.innerHTML).not.toContain('<b>Atendido</b>');
+    expect(section.innerHTML).not.toContain('<i>Descripción con etiquetas</i>');
     expect(JSON.parse(localStorage.getItem('erp_documents'))[0].asunto).toBe(
       '&lt;script&gt;alert(1)&lt;/script&gt;'
     );
+    expect(JSON.parse(localStorage.getItem('erp_documents'))[0].descripcion).toBe(
+      '&lt;i&gt;Descripción con etiquetas&lt;/i&gt;'
+    );
   });
 
-  it('rechaza sin prioridad o con Resuelto sin nota y crea el ticket desde ?view=ticket-form', async () => {
+  it('rechaza sin prioridad o con Resuelto sin nota y crea el ticket desde el panel en línea', async () => {
     setActiveConfig(DEFAULT_CONFIG);
     await signIn('gerente');
     setStorageAuthEnforced(true);
@@ -95,6 +100,7 @@ describe('Tickets en la ficha del cliente (T200)', () => {
 
     setField('entity_id', entity.entity_id);
     setField('asunto', '<script>alert(1)</script>');
+    setField('descripcion', 'El cliente no puede completar la solicitud.');
     setField('categoria', 'consulta');
     submitTicket();
     expect(document.querySelector('#ticket-form-error').textContent).toBe(
@@ -135,6 +141,7 @@ describe('Tickets en la ficha del cliente (T200)', () => {
     createTicketDocument({
       entity_id: entity.entity_id,
       asunto: 'Ticket en cascada',
+      descripcion: 'Ticket usado para validar la cascada.',
       categoria: 'garantia',
       prioridad: 'baja',
       status: 'Abierto',
@@ -151,6 +158,7 @@ describe('Tickets en la ficha del cliente (T200)', () => {
     createTicketDocument({
       entity_id: entity.entity_id,
       asunto: 'Ticket vinculado',
+      descripcion: 'Ticket usado para validar la baja del cliente.',
       categoria: 'garantia',
       prioridad: 'baja',
       status: 'Abierto',

@@ -27,6 +27,12 @@ describe('Configuración y utilidades de Postventa (T195)', () => {
       { value: 'media', label: 'Media' },
       { value: 'alta', label: 'Alta' },
     ]);
+    expect(DEFAULT_POSTVENTA_CONFIG.requestTypeOptions).toEqual([
+      { value: 'consulta', label: 'Consulta' },
+      { value: 'reclamo', label: 'Reclamo' },
+      { value: 'problema_tecnico', label: 'Problema técnico' },
+      { value: 'otro', label: 'Otro' },
+    ]);
     expect(DEFAULT_POSTVENTA_CONFIG.cardMapping).toEqual({
       abiertos: 'Abierto',
       enProceso: 'En revisión',
@@ -54,6 +60,10 @@ describe('Configuración y utilidades de Postventa (T195)', () => {
     const badPriority = structuredClone(DEFAULT_POSTVENTA_CONFIG);
     badPriority.priorityOptions.pop();
     expect(validatePostventaConfig(badPriority).length).toBeGreaterThan(0);
+
+    const badRequestType = structuredClone(DEFAULT_POSTVENTA_CONFIG);
+    badRequestType.requestTypeOptions[0].label = 'Consulta técnica';
+    expect(validatePostventaConfig(badRequestType).length).toBeGreaterThan(0);
 
     const preselected = { ...structuredClone(DEFAULT_POSTVENTA_CONFIG), defaultPriority: 'baja' };
     expect(validatePostventaConfig(preselected).length).toBeGreaterThan(0);
@@ -103,44 +113,33 @@ describe('Configuración y utilidades de Postventa (T195)', () => {
     expect(stats).toEqual({ abiertos: 2, enProceso: 1, resueltos: 1 });
   });
 
-  it('exige prioridad y nota solo cuando corresponde, con el mensaje exacto', () => {
+  it('exige prioridad, descripción y nota solo cuando corresponde, con el mensaje exacto', () => {
     const entities = [{ entity_id: 'ent-1' }];
+    const valid = {
+      entity_id: 'ent-1',
+      asunto: 'Falla',
+      descripcion: 'El equipo no enciende.',
+      categoria: 'garantia',
+      prioridad: 'alta',
+      status: 'Abierto',
+    };
+    expect(validateTicketValues({ ...valid, prioridad: '' }, { entities })._form).toBe(
+      'Completa los campos obligatorios.'
+    );
+    expect(validateTicketValues({ ...valid, descripcion: '' }, { entities }).descripcion).toBe(
+      'Completa los campos obligatorios.'
+    );
     expect(
-      validateTicketValues(
-        { entity_id: 'ent-1', asunto: 'Falla', categoria: 'garantia', status: 'Abierto' },
-        { entities }
-      )._form
+      validateTicketValues({ ...valid, status: 'Resuelto', nota_resolucion: '' }, { entities })
+        ._form
     ).toBe('Completa los campos obligatorios.');
+    expect(validateTicketValues(valid, { entities })).toEqual({});
     expect(
-      validateTicketValues(
-        {
-          entity_id: 'ent-1',
-          asunto: 'Falla',
-          categoria: 'garantia',
-          prioridad: 'alta',
-          status: 'Resuelto',
-        },
-        { entities }
-      )._form
-    ).toBe('Completa los campos obligatorios.');
-    expect(
-      validateTicketValues(
-        {
-          entity_id: 'ent-1',
-          asunto: 'Falla',
-          categoria: 'garantia',
-          prioridad: 'alta',
-          status: 'Abierto',
-        },
-        { entities }
-      )
-    ).toEqual({});
-    expect(
-      validateTicketValues(
-        { entity_id: 'ent-inexistente', asunto: 'Falla', categoria: 'garantia', prioridad: 'alta' },
-        { entities }
-      ).entity_id
+      validateTicketValues({ ...valid, entity_id: 'ent-inexistente' }, { entities }).entity_id
     ).toBeTruthy();
+    expect(
+      validateTicketValues({ ...valid, tipo_solicitud: 'invalido' }, { entities }).tipo_solicitud
+    ).toBe('Completa los campos obligatorios.');
   });
 
   it('integra el bloque postventa en la configuración cargada sin romper la base', () => {
@@ -172,7 +171,13 @@ describe('Formulario y vista de tickets (T226/T230)', () => {
     expect(isResolutionNoteRequired('Abierto')).toBe(false);
     expect(
       validateTicketValues(
-        { entity_id: 'e-1', asunto: 'Falla', categoria: 'garantia', status: 'Abierto' },
+        {
+          entity_id: 'e-1',
+          asunto: 'Falla',
+          descripcion: 'No enciende.',
+          categoria: 'garantia',
+          status: 'Abierto',
+        },
         { entities: [{ entity_id: 'e-1' }] }
       )._form
     ).toBe('Completa los campos obligatorios.');

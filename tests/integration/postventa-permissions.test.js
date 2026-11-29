@@ -39,7 +39,7 @@ function setField(name, value) {
 
 function openInlinePanel() {
   const button = document.querySelector('[data-action="ticket-form"]');
-  expect(button, 'No se encontró Nuevo Ticket').toBeTruthy();
+  expect(button, 'No se encontró Abrir ticket').toBeTruthy();
   button.click();
   expect(document.querySelector('#ticket-form')).toBeTruthy();
 }
@@ -48,6 +48,7 @@ function createTicketFor(entityId, asunto) {
   return createTicketDocument({
     entity_id: entityId,
     asunto,
+    descripcion: 'Descripción de prueba del ticket.',
     categoria: 'garantia',
     prioridad: 'media',
     status: 'Abierto',
@@ -91,6 +92,7 @@ describe('Permisos de Postventa en UI, ruta y datos (T199)', () => {
     openInlinePanel();
     setField('entity_id', ownEntity.entity_id);
     setField('asunto', 'Falla reportada');
+    setField('descripcion', 'El cliente reportó una falla repetida.');
     setField('categoria', 'soporte_tecnico');
     setField('prioridad', 'alta');
     submit('#ticket-form');
@@ -131,6 +133,7 @@ describe('Permisos de Postventa en UI, ruta y datos (T199)', () => {
     openInlinePanel();
     setField('entity_id', otherEntity.entity_id);
     setField('asunto', 'Solicitud de garantía');
+    setField('descripcion', 'Solicitud de revisión en garantía.');
     setField('categoria', 'garantia');
     setField('prioridad', 'baja');
     submit('#ticket-form');
@@ -159,6 +162,11 @@ describe('Permisos de Postventa en UI, ruta y datos (T199)', () => {
     expect(document.querySelector('[data-action="ticket-status-change"]')).toBeNull();
     expect(document.querySelector('[data-ticket-note]')).toBeNull();
 
+    document.querySelector('[data-action="view-ticket"]').click();
+    expect(document.querySelector('.ticket-detail').textContent).toContain('Ticket propio');
+    expect(document.querySelector('#ticket-detail-form')).toBeNull();
+    document.querySelector('[data-action="close-ticket-detail"]').click();
+
     const before = localStorage.getItem('erp_documents');
     expect(() => createTicketFor(ownEntity.entity_id, 'Intento denegado')).toThrow(
       MESSAGES.permissionDenied
@@ -166,7 +174,7 @@ describe('Permisos de Postventa en UI, ruta y datos (T199)', () => {
     expect(localStorage.getItem('erp_documents')).toBe(before);
   });
 
-  it('N2 no ve Nuevo Ticket y recibe denegación si se fuerza el panel', async () => {
+  it('N2 no ve Abrir ticket y recibe denegación si se fuerza el panel', async () => {
     logout();
     await signIn('ventas');
     mount();
@@ -180,6 +188,7 @@ describe('Permisos de Postventa en UI, ruta y datos (T199)', () => {
     app.navigate('postventa');
     setField('entity_id', ownEntity.entity_id);
     setField('asunto', 'Intento N2');
+    setField('descripcion', 'Intento de creación sin permiso.');
     setField('categoria', 'consulta');
     setField('prioridad', 'baja');
     submit('#ticket-form');

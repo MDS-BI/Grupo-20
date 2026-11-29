@@ -109,6 +109,7 @@ function ticketsHtml(tickets) {
       return `<li class="quick-view-ticket" data-document-id="${escapeHtml(ticket.id)}">
         ${label ? `<span class="ticket-status">${escapeHtml(label)}</span>` : ''}
         ${subject ? `<span>${escapeHtml(subject)}</span>` : ''}
+        <button type="button" class="action-button" data-action="view-ticket" data-ticket-id="${escapeHtml(ticket.id)}" data-entity-id="${escapeHtml(ticket.entity_id || '')}">Ver ticket</button>
       </li>`;
     })
     .join('')}</ul>`;

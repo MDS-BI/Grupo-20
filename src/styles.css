@@ -849,6 +849,71 @@ body {
   font-size: 1rem;
 }
 
+.ticket-detail {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 6px var(--shadow);
+  margin-top: var(--space-3);
+  max-width: 760px;
+  padding: var(--space-4);
+}
+
+.ticket-detail-header {
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+
+.ticket-detail-header h2 {
+  margin: 0;
+}
+
+.ticket-detail-fields {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.ticket-detail-fields > div {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: var(--space-2);
+}
+
+.ticket-detail-fields dt {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.ticket-detail-fields dd {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ticket-detail-form {
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+}
+
+.ticket-detail-form h3 {
+  margin: 0;
+}
+
+.ticket-detail-form .form-actions {
+  justify-content: flex-end;
+}
+
 .form-actions {
   display: flex;
   gap: var(--space-2);
@@ -917,7 +982,10 @@ body {
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .history-view-btn:hover {
@@ -982,6 +1050,9 @@ body {
   }
   .module-name {
     display: none;
+  }
+  .ticket-detail-fields {
+    grid-template-columns: 1fr;
   }
 }
 

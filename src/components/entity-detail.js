@@ -63,6 +63,7 @@ export function renderEntityDetailHtml(config, entity, documents) {
               <p>Prioridad: ${escapeHtml(postventa.priorityOptions.find((option) => option.value === ticket.prioridad)?.label || ticket.prioridad || '')}</p>
               <p>Estado: ${escapeHtml(ticket.status || '')}</p>
               <p>Nota de resolución: ${escapeHtml(ticket.nota_resolucion || '')}</p>
+              <button type="button" class="action-button" data-action="view-ticket" data-ticket-id="${escapeHtml(ticket.id || '')}" data-entity-id="${escapeHtml(entity.entity_id)}">Ver ticket</button>
             </article>`
           )
           .join('')}

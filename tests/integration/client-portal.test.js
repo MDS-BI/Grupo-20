@@ -198,6 +198,8 @@ describe('Portal del Cliente público', () => {
     expect(ticket).toMatchObject({
       entity_id: 'cli-portal',
       asunto: 'Consulta',
+      descripcion: 'No encuentro mi pedido.',
+      tipo_solicitud: 'consulta',
       categoria: 'consulta',
       notes: 'No encuentro mi pedido.',
       status: 'Abierto',

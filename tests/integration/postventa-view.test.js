@@ -3,7 +3,12 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initApp } from '../../src/app.js';
 import { NAV_ITEMS } from '../../src/components/shell.js';
-import { addEntity, archiveEntity } from '../../src/storage.js';
+import {
+  addEntity,
+  archiveEntity,
+  createTicketDocument,
+  loadDocuments,
+} from '../../src/storage.js';
 
 let app = null;
 
@@ -171,6 +176,7 @@ describe('Vista de Postventa y ruta relativa (T198)', () => {
 
     setField('entity_id', entity.entity_id);
     setField('asunto', 'Ticket creado en línea');
+    setField('descripcion', 'El cliente reporta un problema con la garantía.');
     setField('categoria', 'garantia');
     setField('prioridad', 'media');
     document
@@ -188,5 +194,62 @@ describe('Vista de Postventa y ruta relativa (T198)', () => {
     expect(dispatchSpy.mock.calls.some(([event]) => event instanceof StorageEvent)).toBe(false);
     expect(app.getState().view).toBe('postventa');
     expect(window.location.search).toBe('?view=postventa');
+  });
+
+  it('abre la ficha con Ver ticket y actualiza el estado desde el detalle', () => {
+    const entity = addEntity({ name: 'Cliente con ficha', code: 'PV-DETAIL' });
+    const ticket = createTicketDocument({
+      entity_id: entity.entity_id,
+      asunto: 'No carga el listado de clientes',
+      descripcion: 'Al abrir Clientes queda una pantalla vacía.',
+      tipo_solicitud: 'problema_tecnico',
+      categoria: 'soporte_tecnico',
+      prioridad: 'media',
+      status: 'Abierto',
+    });
+    setSearch('?view=postventa');
+    mount();
+
+    document.querySelector(`[data-ticket-id="${ticket.id}"] [data-action="view-ticket"]`).click();
+    const detail = document.querySelector('.ticket-detail');
+    expect(detail).toBeTruthy();
+    for (const label of [
+      'ID del ticket',
+      'Cliente',
+      'Fecha de creación',
+      'Tipo de solicitud',
+      'Asunto',
+      'Descripción del problema',
+      'Prioridad',
+      'Estado',
+      'Responsable',
+      'Notas de resolución',
+    ]) {
+      expect(detail.textContent).toContain(label);
+    }
+    expect(detail.textContent).toContain('Problema técnico');
+    expect(detail.textContent).toContain('Al abrir Clientes queda una pantalla vacía.');
+
+    const status = document.querySelector('#ticket-detail-status');
+    status.value = 'Resuelto';
+    status.dispatchEvent(new Event('change', { bubbles: true }));
+    document.querySelector('#ticket-detail-form [name="nota_resolucion"]').value =
+      'Corregido y verificado.';
+    document
+      .getElementById('ticket-detail-form')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    expect(loadDocuments()[0]).toMatchObject({
+      id: ticket.id,
+      status: 'Resuelto',
+      nota_resolucion: 'Corregido y verificado.',
+    });
+    expect(document.querySelector('.ticket-detail').textContent).toContain(
+      'Corregido y verificado.'
+    );
+
+    document.querySelector('[data-action="close-ticket-detail"]').click();
+    expect(document.querySelector('.ticket-detail')).toBeNull();
+    expect(document.querySelector('.client-management-table')).toBeTruthy();
   });
 });

@@ -263,10 +263,12 @@ describe('Ortografía visible corregida (T289)', () => {
     expect(source('index.html')).not.toContain('Portal del cliente');
   });
 
-  it('usa «Nuevo ticket» y «Abrir ticket» sin cambiar acciones', () => {
+  it('usa «Abrir ticket», «Ver ticket» y «Nuevo ticket» sin cambiar acciones', () => {
     expect(source('src/components/postventa.js')).toContain(
-      'data-action="ticket-form">Nuevo ticket'
+      'data-action="ticket-form">Abrir ticket'
     );
+    expect(source('src/components/postventa.js')).toContain('data-action="view-ticket"');
+    expect(source('src/components/postventa.js')).toContain('>Ver ticket</button>');
     expect(source('src/components/ticket-form.js')).toContain('<h2>Nuevo ticket</h2>');
     expect(source('src/components/entity-list.js')).toContain('data-action="open-ticket"');
     expect(source('src/components/entity-list.js')).toContain('>Abrir ticket</button>');

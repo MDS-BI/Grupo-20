@@ -54,6 +54,13 @@ function openTicketHtml(ticketMeta, entity) {
   return `<button type="button" class="action-button" data-action="open-ticket" data-entity-id="${escapeHtml(entity.entity_id)}">Abrir ticket</button>`;
 }
 
+function viewTicketHtml(ticketMeta, entity) {
+  const meta = metaFor(ticketMeta, entity);
+  const ticketIds = Array.isArray(meta.ticketIds) ? meta.ticketIds : [];
+  if (meta.canViewTickets !== true && !ticketIds.length) return '';
+  return `<button type="button" class="action-button" data-action="view-ticket" data-ticket-id="${escapeHtml(ticketIds[0] || '')}" data-entity-id="${escapeHtml(entity.entity_id)}">Ver ticket</button>`;
+}
+
 function quickViewNameHtml(entity) {
   return `<button type="button" class="client-name-button" data-action="open-client-quick-view" data-entity-id="${escapeHtml(entity.entity_id)}">${escapeHtml(entity.name)}</button>`;
 }
@@ -101,6 +108,7 @@ export function renderClientManagementTableHtml(
           ${showCode ? `<td>${isFieldVisible(rules, 'code', entity) ? escapeHtml(entity.code || '—') : '—'}</td>` : ''}
           <td>${escapeHtml(entity.targetDate || '—')}</td>
           <td class="client-actions-cell">
+            ${viewTicketHtml(ticketMeta, entity)}
             ${openTicketHtml(ticketMeta, entity)}
             ${entityActionsHtml(entity, archived, readOnly)}
           </td>
@@ -165,6 +173,7 @@ export function renderEntityListHtml(
         </div>
         <div class="list-item-actions">
           <button type="button" data-action="view-entity" data-entity-id="${escapeHtml(e.entity_id)}">👁 Ver ficha</button>
+          ${viewTicketHtml(ticketMeta, e)}
           ${openTicketHtml(ticketMeta, e)}
           ${entityActionsHtml(e, archived, readOnly, true)}
         </div>

@@ -15,6 +15,7 @@ import {
 
 const baseValues = {
   asunto: 'Falla con el producto',
+  descripcion: 'El producto no enciende después de la compra.',
   categoria: 'soporte_tecnico',
   prioridad: 'alta',
   status: 'Abierto',
@@ -65,6 +66,7 @@ describe('Operaciones de Postventa en la capa de datos (T197)', () => {
       ...baseValues,
       entity_id: ownEntity.entity_id,
       asunto: '  <b>Falla</b>  ',
+      descripcion: '  <i>No enciende</i>  ',
       nota_resolucion: 'No corresponde',
     });
 
@@ -72,6 +74,8 @@ describe('Operaciones de Postventa en la capa de datos (T197)', () => {
       ticket: true,
       entity_id: ownEntity.entity_id,
       asunto: '&lt;b&gt;Falla&lt;/b&gt;',
+      descripcion: '&lt;i&gt;No enciende&lt;/i&gt;',
+      tipo_solicitud: 'problema_tecnico',
       status: 'Abierto',
       nota_resolucion: '',
     });
@@ -84,6 +88,16 @@ describe('Operaciones de Postventa en la capa de datos (T197)', () => {
     );
     expect(() =>
       createTicketDocument({ ...baseValues, entity_id: ownEntity.entity_id, prioridad: '' })
+    ).toThrow(ValidationError);
+    expect(() =>
+      createTicketDocument({ ...baseValues, entity_id: ownEntity.entity_id, descripcion: '' })
+    ).toThrow(ValidationError);
+    expect(() =>
+      createTicketDocument({
+        ...baseValues,
+        entity_id: ownEntity.entity_id,
+        tipo_solicitud: 'invalido',
+      })
     ).toThrow(ValidationError);
     try {
       createTicketDocument({

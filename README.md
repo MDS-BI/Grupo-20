@@ -148,6 +148,20 @@ If the rest of the configuration is invalid (unknown field types, custom field k
 4. Tras crear o editar un documento, las tarjetas y el embudo se actualizan sin recargar; las reglas automáticas dejan constancia en el historial de la entidad.
 5. Abra Marketing → «Equipos de ventas y logros» y confirme que «Equipo 1» y «Equipo 2» muestran tres integrantes con usuario, cliente e interacciones vinculadas, que el real, el objetivo, el cumplimiento, las barras y el conteo de ejecutivos activos coinciden con los registros, y que recargar no duplica la demostración.
 
+## Validación del apartado de Atención al Cliente (Postventa)
+
+Al abrir **Postventa** desde la barra lateral se muestran las tres tarjetas y la tabla de tickets. El botón **Abrir ticket** crea una solicitud nueva: el cliente, el tipo de solicitud (consulta, reclamo, problema técnico u otro), el asunto, la descripción del problema, la categoría y la prioridad son obligatorios; el asunto y la descripción se validan también en la capa de datos con `Completa los campos obligatorios.`. El botón **Ver ticket**, disponible en la tabla de Postventa, en la lista de clientes, en la vista rápida del cliente y en la ficha del cliente, abre una ficha con ID del ticket, cliente, fecha de creación, tipo de solicitud, asunto, descripción detallada, prioridad, estado, responsable y notas de resolución. En esa ficha, quien tiene `postventa:transition` puede cambiar el estado y registrar la solución; N2 solo consulta los tickets de sus clientes y no ve controles de escritura.
+
+Los tickets de demostración describen casos concretos de los servicios del catálogo (Implementación ERP, Integración API, Capacitación de usuarios, Auditoría de procesos, Dashboard ejecutivo y Soporte extendido), sin repetir asuntos ni crear registros duplicados. La siembra es idempotente: al actualizar un ticket ficticio conserva su ID, cliente, fechas, estado y notas ya registradas, y solo completa los campos de detalle que faltaban.
+
+Para comprobarlo en el navegador:
+
+1. Inicie sesión como **Atención al Cliente** o **Gerente**, abra **Postventa** y pulse **Ver ticket** en cualquier fila: debe aparecer la ficha completa con todos los campos enumerados.
+2. Pulse **Volver a tickets**, luego **Abrir ticket** y envíe el formulario sin asunto o sin descripción: debe mostrar `Completa los campos obligatorios.` y no guardar el ticket.
+3. Cree un ticket con todos los campos y verifique que aparece en la tabla, en la tarjeta correspondiente y en la ficha del cliente; use **Ver ticket** para revisar su detalle.
+4. Cambie el estado a **Resuelto**, escriba la nota de resolución y guarde: la ficha y las tarjetas se actualizan sin recargar. Al reabrir el ticket, la nota histórica se conserva.
+5. Inicie sesión como **Ventas**: solo ve los tickets de sus clientes, puede usar **Ver ticket** y no encuentra **Abrir ticket** ni controles para cambiar estado.
+
 ## Validación de la navegación lateral
 
 1. La barra lateral ofrece Panel, Buscar, Resumen y Marketing, con el módulo activo resaltado; no aparecen Clientes ni Interacciones.

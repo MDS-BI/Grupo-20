@@ -1,5 +1,5 @@
 import { MESSAGES } from './messages.js';
-import { DEFAULT_POSTVENTA_CONFIG } from './postventa.js';
+import { DEFAULT_POSTVENTA_CONFIG, requestTypeFromCategory } from './postventa.js';
 import { sanitizeText } from './sanitize.js';
 import { normalizeText } from './search.js';
 
@@ -78,6 +78,8 @@ export function buildPortalTicketValues(values = {}, { entities = [], config = n
       entity_id: client.entity_id || client.id || '',
       ticket: true,
       asunto: category.label,
+      descripcion: sanitizeText(descripcion),
+      tipo_solicitud: requestTypeFromCategory(category.value),
       categoria: category.value,
       notes: sanitizeText(descripcion),
       status: 'Abierto',

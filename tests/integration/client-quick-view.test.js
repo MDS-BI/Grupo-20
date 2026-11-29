@@ -58,7 +58,7 @@ describe('Consulta rápida del cliente (T025)', () => {
       tickets: [{ id: 't-1', entity_id: 'e-1', label: 'Ticket abierto', asunto: 'Falla' }],
     });
     expect(html).not.toMatch(/<(input|form|select|textarea)\b/);
-    expect(html.match(/<button\b/g)).toHaveLength(2);
+    expect(html.match(/<button\b/g)).toHaveLength(3);
     expect(html).toContain('data-action="close-quick-view"');
     expect(html).toContain('>Cerrar</button>');
     expect(html).toContain('data-action="view-entity-full" data-entity-id="e-1"');
@@ -68,6 +68,8 @@ describe('Consulta rápida del cliente (T025)', () => {
     expect(html).toContain('2026-08-10');
     expect(html).toMatch(/2026-01-01[\s\S]*2026-08-10/);
     expect(html).toContain('Ticket abierto');
+    expect(html).toContain('data-action="view-ticket" data-ticket-id="t-1"');
+    expect(html).toContain('>Ver ticket</button>');
     expect(html).toContain('&lt;Rápido&gt;');
   });
 

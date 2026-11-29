@@ -304,19 +304,22 @@ Un ticket de Postventa **no es una entidad nueva**: es un `Documento` de la secc
 
 | Campo             | Tipo                   | Obligatorio                 | Notas                                                                                                                        |
 | ----------------- | ---------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `id`              | string                 | Sí                          | `id` base del `Documento`, autogenerado.                                                                                     |
+| `id`              | string                 | Sí                          | `id` base del `Documento`, autogenerado; se muestra como «ID del ticket» en la ficha.                                        |
 | `entity_id`       | string                 | Sí                          | `entity_id` de un cliente existente, elegido en el desplegable «Cliente».                                                    |
 | `ticket`          | boolean                | Sí                          | Discriminador declarado en `customFields.document`; todo documento con `ticket: true` se trata como ticket de Postventa.     |
 | `asunto`          | string                 | Sí                          | Campo personalizado «Asunto».                                                                                                |
+| `descripcion`     | string                 | Sí                          | Campo personalizado «Descripción del problema»; los tickets públicos y antiguos pueden mostrar `notes` como respaldo.        |
+| `tipo_solicitud`  | string                 | Sí en la creación           | Uno de `consulta`, `reclamo`, `problema_tecnico`, `otro`; si falta, se deriva de `categoria`.                                |
 | `categoria`       | string                 | Sí                          | Uno de `soporte_tecnico`, `facturacion`, `garantia`, `consulta`; etiquetas visibles definidas en la sección 9.3.             |
 | `prioridad`       | string                 | Sí                          | Uno de `baja`, `media`, `alta`; sin valor preseleccionado en el formulario.                                                  |
 | `status`          | string                 | Sí                          | Uno de `Abierto`, `En revisión`, `Resuelto`; gobernado por la configuración `postventa`, no por el `statusLifecycle` global. |
-| `nota_resolucion` | string                 | Solo si `status = Resuelto` | Campo personalizado «Nota de resolución». Se descarta al guardar en otro estado para no conservar textos obsoletos.          |
-| `createdAt`       | string (ISO timestamp) | Sí                          | Marca de auditoría del `Documento`.                                                                                          |
+| `responsable`     | string \| null         | No                          | Se deriva de `ownerId` o de `Entidad.ejecutivo_asignado`; la ficha muestra «Sin asignar» si no hay responsable.              |
+| `nota_resolucion` | string                 | Solo si `status = Resuelto` | Campo personalizado «Notas de resolución». Se descarta al guardar en otro estado para no conservar textos obsoletos.         |
+| `createdAt`       | string (ISO timestamp) | Sí                          | Marca de auditoría del `Documento`; la ficha muestra «Fecha de creación».                                                    |
 | `updatedAt`       | string (ISO timestamp) | Sí                          | Se actualiza también en cada cambio de estado.                                                                               |
 | `createdByUserId` | string \| null         | No                          | Usuario que creó el ticket; `null` si la sesión es «Sistema» o no está disponible.                                           |
 
-`startDate`, `endDate` y `notes` conservan su comportamiento base y no son obligatorios para Postventa. La tabla muestra el cliente, el asunto, la categoría, la prioridad y el estado vigente; el historial de cambios de estado no se persiste como arreglo separado.
+`startDate`, `endDate` y `notes` conservan su comportamiento base; el formulario y la capa de datos exigen `asunto`, `descripcion`, categoría, prioridad y estado, mientras que `tipo_solicitud` se completa automáticamente si no se envía. La tabla muestra el cliente, el asunto, la categoría, la prioridad, el estado y la acción «Ver ticket»; la ficha muestra los diez campos declarados y, con `postventa:transition`, el formulario «Actualizar ticket». El historial de cambios de estado no se persiste como arreglo separado.
 
 ### 9.3 Configuración declarativa
 
@@ -333,6 +336,12 @@ postventa: {
     { value: 'baja', label: 'Baja' },
     { value: 'media', label: 'Media' },
     { value: 'alta', label: 'Alta' },
+  ],
+  requestTypeOptions: [
+    { value: 'consulta', label: 'Consulta' },
+    { value: 'reclamo', label: 'Reclamo' },
+    { value: 'problema_tecnico', label: 'Problema técnico' },
+    { value: 'otro', label: 'Otro' },
   ],
   transitions: [],
   cardMapping: { abiertos: 'Abierto', enProceso: 'En revisión', resueltos: 'Resuelto' },
@@ -369,6 +378,16 @@ El formulario de «Nuevo ticket» sigue produciendo exactamente el `Documento` d
 | Tamaño de las tres tarjetas         | Ninguna      | Solo CSS con ámbito `.postventa-cards`; no altera etiquetas, valores, orden de nodos ni `computeTicketStats()` (FR-109).             |
 
 El guardado no modifica la forma del documento: `createTicketDocument()` escribe una sola vez en `erp_documents` y el `render()` normal de Postventa recalcula tabla y tarjetas desde el arreglo ya en memoria. No hay `StorageEvent`, `postMessage`, sondeo ni sincronización entre pestañas; retirar el listener `storage` tampoco cambia los datos persistidos. La presentación del formulario reutiliza las clases `.form-field`, `.client-form-section` y `.form-actions` del formulario de entidades para igualar tarjetas, etiquetas, espaciado, colores, pistas grises y botones sin adoptar campos ni reglas de clientes.
+
+### 9.7 Ficha de detalle y acciones de ticket (2026-11-28)
+
+La tabla de Postventa distingue «Abrir ticket» (crear, solo con `postventa:create`) de «Ver ticket» (consultar, con `postventa:view` o `postventa:view_own`). «Ver ticket» también se ofrece en la lista de clientes, la consulta rápida y la ficha de entidad cuando el cliente tiene tickets visibles, sin crear documentos ni cambiar de ruta.
+
+| Elemento                       | Persistencia | Regla observable                                                                                                                                 |
+| ------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ficha `state.selectedTicketId` | Ninguna      | Estado local en memoria; muestra ID, cliente, fecha de creación, tipo de solicitud, asunto, descripción, prioridad, estado, responsable y notas. |
+| Formulario «Actualizar ticket» | Ninguna      | Solo con `postventa:transition`; escribe mediante `changeTicketStatus()` y conserva `asunto`/`descripcion` de tickets históricos.                |
+| Botón «Volver a tickets»       | Ninguna      | Cierra la ficha y restaura la tabla y las tres tarjetas sin recarga ni mutación adicional.                                                       |
 
 ## 10. Acceso, consulta rápida, tickets en clientes y cierre perdido (2026-11-27)
 

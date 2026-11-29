@@ -13,6 +13,12 @@ export const DEFAULT_POSTVENTA_CONFIG = Object.freeze({
     Object.freeze({ value: 'media', label: 'Media' }),
     Object.freeze({ value: 'alta', label: 'Alta' }),
   ]),
+  requestTypeOptions: Object.freeze([
+    Object.freeze({ value: 'consulta', label: 'Consulta' }),
+    Object.freeze({ value: 'reclamo', label: 'Reclamo' }),
+    Object.freeze({ value: 'problema_tecnico', label: 'Problema técnico' }),
+    Object.freeze({ value: 'otro', label: 'Otro' }),
+  ]),
   cardMapping: Object.freeze({
     abiertos: 'Abierto',
     enProceso: 'En revisión',
@@ -61,6 +67,12 @@ export function validatePostventaConfig(raw, errors = []) {
   if (!sameOptions(raw.priorityOptions, DEFAULT_POSTVENTA_CONFIG.priorityOptions)) {
     errors.push('postventa.priorityOptions no declara las prioridades contratadas.');
   }
+  if (
+    raw.requestTypeOptions !== undefined &&
+    !sameOptions(raw.requestTypeOptions, DEFAULT_POSTVENTA_CONFIG.requestTypeOptions)
+  ) {
+    errors.push('postventa.requestTypeOptions no declara los tipos de solicitud contratados.');
+  }
   if (!isPlainObject(raw.cardMapping)) {
     errors.push('postventa.cardMapping debe ser un objeto.');
   } else {
@@ -90,6 +102,9 @@ export function normalizePostventaConfig(raw) {
     states: [...raw.states],
     categoryOptions: raw.categoryOptions.map((option) => ({ ...option })),
     priorityOptions: raw.priorityOptions.map((option) => ({ ...option })),
+    requestTypeOptions: (raw.requestTypeOptions || DEFAULT_POSTVENTA_CONFIG.requestTypeOptions).map(
+      (option) => ({ ...option })
+    ),
     cardMapping: { ...raw.cardMapping },
     resolutionNoteStates: [...raw.resolutionNoteStates],
     transitions: [...raw.transitions],
@@ -122,6 +137,19 @@ function optionValues(options) {
   return (options || []).map((option) => (typeof option === 'string' ? option : option?.value));
 }
 
+export function ticketRequestTypeLabel(value, config = DEFAULT_POSTVENTA_CONFIG) {
+  const postventa = resolvePostventaConfig(config);
+  const options = postventa.requestTypeOptions || DEFAULT_POSTVENTA_CONFIG.requestTypeOptions;
+  return options.find((option) => option.value === value)?.label || value || '';
+}
+
+export function requestTypeFromCategory(category) {
+  if (category === 'consulta') return 'consulta';
+  if (category === 'soporte_tecnico') return 'problema_tecnico';
+  if (category === 'facturacion' || category === 'garantia') return 'reclamo';
+  return 'otro';
+}
+
 export function isResolutionNoteRequired(status, config = DEFAULT_POSTVENTA_CONFIG) {
   const postventa = resolvePostventaConfig(config);
   const noteStates =
@@ -129,7 +157,10 @@ export function isResolutionNoteRequired(status, config = DEFAULT_POSTVENTA_CONF
   return noteStates.includes(status);
 }
 
-export function validateTicketValues(values = {}, { entities = [], config = null } = {}) {
+export function validateTicketValues(
+  values = {},
+  { entities = [], config = null, requireDetails = true } = {}
+) {
   const errors = {};
   const postventa = resolvePostventaConfig(config);
   const states = postventa.states || DEFAULT_POSTVENTA_CONFIG.states;
@@ -139,8 +170,14 @@ export function validateTicketValues(values = {}, { entities = [], config = null
   const priorities = optionValues(
     postventa.priorityOptions || DEFAULT_POSTVENTA_CONFIG.priorityOptions
   );
+  const requestTypes = optionValues(
+    postventa.requestTypeOptions || DEFAULT_POSTVENTA_CONFIG.requestTypeOptions
+  );
   const entityId = values.entity_id || values.entityId;
   const status = values.status || states[0];
+  const asunto = String(values.asunto || '').trim();
+  const descripcion = String(values.descripcion || '').trim();
+  const tipoSolicitud = String(values.tipo_solicitud || '').trim();
 
   if (
     !entityId ||
@@ -154,12 +191,19 @@ export function validateTicketValues(values = {}, { entities = [], config = null
   if (values.prioridad && !priorities.includes(values.prioridad)) {
     errors.prioridad = MESSAGES.required;
   }
+  if (tipoSolicitud && !requestTypes.includes(tipoSolicitud)) {
+    errors.tipo_solicitud = MESSAGES.required;
+  }
   if (!states.includes(status)) errors.status = MESSAGES.required;
+  if (!asunto) errors.asunto = MESSAGES.required;
+  if (requireDetails && !descripcion) errors.descripcion = MESSAGES.required;
 
   const missing = [
-    !String(values.asunto || '').trim(),
+    !asunto,
     !String(values.categoria || '').trim(),
     !String(values.prioridad || '').trim(),
+    requireDetails && !descripcion,
+    Boolean(errors.tipo_solicitud),
     !states.includes(status),
     isResolutionNoteRequired(status, postventa) && !String(values.nota_resolucion || '').trim(),
   ];

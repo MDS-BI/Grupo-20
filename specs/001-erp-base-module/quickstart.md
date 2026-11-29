@@ -116,21 +116,25 @@ La forma de campañas, atribución e indicadores está en [`contracts/marketing.
 
 ## Validación de Postventa
 
-1. Confirme que la barra lateral muestra «Postventa» como quinta opción, inmediatamente debajo de Marketing, y que abre `?view=postventa` con el marco ERP y «Nuevo ticket» arriba.
-2. Pulse «Nuevo ticket»: debe abrirse un panel dentro de la misma página de Postventa, sin pestaña nueva, sustituyendo temporalmente la tabla mientras las tres tarjetas permanecen visibles. Compruebe el orden de las casillas: «Cliente», «Asunto», «Categoría», «Prioridad», «Estado» y «Nota de resolución», con la misma presentación visual que el formulario «Nuevo Cliente».
+1. Confirme que la barra lateral muestra «Postventa» como quinta opción, inmediatamente debajo de Marketing, y que abre `?view=postventa` con el marco ERP y «Abrir ticket» arriba.
+2. Pulse «Abrir ticket»: debe abrirse un panel dentro de la misma página de Postventa, sin pestaña nueva, sustituyendo temporalmente la tabla mientras las tres tarjetas permanecen visibles. Compruebe el orden de las casillas: «Cliente», «Tipo de solicitud», «Asunto», «Descripción del problema», «Categoría», «Prioridad», «Estado» y «Nota de resolución», con la misma presentación visual que el formulario «Nuevo Cliente».
 3. En «Cliente», compruebe que el desplegable ofrece solo clientes existentes y que escribir en el buscador filtra por nombre sin crear un cliente nuevo.
-4. Despliegue «Categoría» y confirme exactamente «Soporte técnico», «Facturación», «Garantía» y «Consulta»; despliegue «Prioridad» y confirme «Baja», «Media» y «Alta» sin selección previa.
-5. Guarde sin elegir prioridad y luego con estado «Resuelto» sin nota: ambos intentos deben mostrar `Completa los campos obligatorios.` y no crear el ticket.
+4. Despliegue «Tipo de solicitud» y confirme «Consulta», «Reclamo», «Problema técnico» y «Otro»; despliegue «Categoría» y confirme «Soporte técnico», «Facturación», «Garantía» y «Consulta»; despliegue «Prioridad» y confirme «Baja», «Media» y «Alta» sin selección previa.
+5. Guarde sin asunto o descripción, sin elegir prioridad y luego con estado «Resuelto» sin nota: todos los intentos deben mostrar `Completa los campos obligatorios.` y no crear el ticket.
 6. Cree un ticket en «Abierto» para un cliente existente; confirme que «Tickets abiertos» aumenta en uno, que «En proceso» y «Resueltos» no cambian y que el ticket aparece en la ficha del cliente.
 7. Cambie el estado a «En revisión» y luego a «Resuelto» escribiendo una nota; confirme que las tres tarjetas y la tabla se actualizan sin recarga y que «Resueltos» cuenta el ticket una sola vez.
 8. Reabra el ticket de «Resuelto» a «Abierto»; confirme que la transición se acepta, que «Tickets abiertos» vuelve a aumentar y que el ticket sigue en la ficha del cliente.
 9. Guarde un ticket en «Abierto» con texto en «Nota de resolución» y confirme que el texto no se conserva; guárdelo en «Resuelto» con nota y compruebe que sí se conserva.
-10. Inicie sesión como `atencion` (N1) y como `gerente` (N4): ambos deben crear tickets y cambiar cualquier estado. Inicie como `ventas` (N2): debe ver solo los tickets de sus clientes, sin botón «Nuevo ticket» ni control de estado. Inicie como `marketing` (N3) o sin sesión: no debe acceder ni por enlace profundo, consola o llamada directa a `storage.js`.
+10. Inicie sesión como `atencion` (N1) y como `gerente` (N4): ambos deben crear tickets, ver cualquiera y cambiar cualquier estado. Inicie como `ventas` (N2): debe ver solo los tickets de sus clientes, sin botón «Abrir ticket» ni formulario «Actualizar ticket». Inicie como `marketing` (N3) o sin sesión: no debe acceder ni por enlace profundo, consola o llamada directa a `storage.js`.
 11. Abra directamente `?view=postventa`, use Back/Forward y recargue: la vista debe resolverse con la matriz en cada caso y la denegación debe mostrar `No tienes permiso para realizar esta acción`.
 
 12. Guarde un ticket desde el panel y confirme que el panel se cierra, vuelve la tabla con la nueva fila y las tres tarjetas se recalculan sin pulsar recargar; no debe existir `?view=ticket-form` ni evento de sincronización entre pestañas.
 13. Modifique una casilla y pulse cancelar: debe aparecer la confirmación de cambios sin guardar; al confirmar el descarte el panel se cierra y la tabla vuelve sin crear el ticket. Repita sin cambios y confirme que el panel se cierra directamente.
 14. Compare visualmente las tres tarjetas de Postventa con los indicadores del apartado «Resumen»: deben tener el mismo tamaño y proporción, conservando sus etiquetas «Tickets abiertos», «En proceso» y «Resueltos» y sus valores.
+15. Pulse «Ver ticket» en una fila de la tabla de Postventa; compruebe que la ficha muestra «ID del ticket», «Cliente», «Fecha de creación», «Tipo de solicitud», «Asunto», «Descripción del problema», «Prioridad», «Estado», «Responsable» y «Notas de resolución», sin crear ni modificar el documento.
+16. En la ficha, cambie el estado a «En revisión» con nota y confirme que la tabla y las tarjetas se actualizan al volver con «Volver a tickets». Como N2, compruebe que ve «Ver ticket» en sus clientes pero no el formulario «Actualizar ticket».
+17. Repita «Ver ticket» desde la tabla «Clientes», desde la consulta rápida del nombre y desde la ficha del cliente; debe abrirse la misma ficha para el ticket correcto.
+18. Confirme que los tickets ficticios de demostración describen casos concretos con asunto, descripción y tipo de solicitud completos, y que recargar la aplicación no duplica ni sobrescribe sus cambios de estado.
 
 La forma de los tickets y las reglas está en [`contracts/postventa.md`](contracts/postventa.md) y su efecto en el modelo en [`data-model.md`](data-model.md#9-postventa-historia-de-usuario-25).
 

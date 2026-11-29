@@ -65,7 +65,7 @@ describe('Panel en línea de Nuevo Ticket (T237)', () => {
     expect(document.querySelector('#ticket-form')).toBeNull();
     expect(document.querySelector('.client-management-table')).toBeTruthy();
     expect(document.querySelector('[data-action="ticket-form"]').textContent).toContain(
-      'Nuevo ticket'
+      'Abrir ticket'
     );
   });
 
@@ -80,12 +80,17 @@ describe('Panel en línea de Nuevo Ticket (T237)', () => {
     expect(form.classList.contains('client-form-section')).toBe(true);
     expect([...form.querySelectorAll('.form-field [name]')].map((field) => field.name)).toEqual([
       'entity_id',
+      'tipo_solicitud',
       'asunto',
+      'descripcion',
       'categoria',
       'prioridad',
       'status',
       'nota_resolucion',
     ]);
+    expect(
+      [...document.querySelectorAll('#ticket-tipo option')].map((option) => option.textContent)
+    ).toEqual(['-- Selecciona --', 'Consulta', 'Reclamo', 'Problema técnico', 'Otro']);
     expect(
       [...document.querySelectorAll('#ticket-categoria option')].map((option) => option.textContent)
     ).toEqual(['-- Selecciona --', 'Soporte técnico', 'Facturación', 'Garantía', 'Consulta']);
@@ -93,7 +98,7 @@ describe('Panel en línea de Nuevo Ticket (T237)', () => {
       [...document.querySelectorAll('#ticket-prioridad option')].map((option) => option.value)
     ).toEqual(['', 'baja', 'media', 'alta']);
     expect(document.querySelector('#ticket-prioridad').value).toBe('');
-    expect(form.querySelectorAll('.form-field .field-hint')).toHaveLength(6);
+    expect(form.querySelectorAll('.form-field .field-hint')).toHaveLength(8);
     expect(document.querySelector('#ticket-client-search')).toBeTruthy();
   });
 });

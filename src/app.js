@@ -363,6 +363,7 @@ export function initApp(rootEl = null, options = {}) {
     documentFormBaseline: null,
     quickViewEntityId: null,
     ticketFormOpen: false,
+    selectedTicketId: null,
     ticketClientSearch: '',
     ticketValues: {},
     ticketErrors: {},
@@ -448,7 +449,10 @@ export function initApp(rootEl = null, options = {}) {
     }
     discardDrafts();
     const target = { ...route };
-    if (state.ticketFormOpen && target.view !== 'postventa') resetTicketForm();
+    if (target.view !== 'postventa') {
+      if (state.ticketFormOpen) resetTicketForm();
+      state.selectedTicketId = null;
+    }
     if (!config.marketing && target.view === 'marketing') {
       target.view = 'dashboard';
       target.route = null;
@@ -589,10 +593,21 @@ export function initApp(rootEl = null, options = {}) {
         uiCan('postventa:create') &&
         (state.role !== 'n2_sales' || isEntityOwnedByCurrentUser(entity)) &&
         !isArchivedEntity(entity);
+      const ticketIds = visible
+        .slice()
+        .sort((a, b) =>
+          String(b.createdAt || b.startDate || '').localeCompare(
+            String(a.createdAt || a.startDate || '')
+          )
+        )
+        .map((doc) => doc.id);
       meta[entity.entity_id] = {
         alertClass: isOpen ? 'open' : isReview ? 'review' : null,
         alertLabel: isOpen ? 'Ticket abierto' : isReview ? 'Ticket en revisión' : null,
         canOpenTicket: canOpen,
+        canViewTickets: ticketIds.length > 0,
+        ticketIds,
+        ticketCount: ticketIds.length,
       };
     }
     return meta;
@@ -948,12 +963,16 @@ export function initApp(rootEl = null, options = {}) {
   }
 
   function renderPostventaView() {
+    const tickets = visibleTicketDocuments();
     return renderPostventaHtml(state.config, {
-      tickets: visibleTicketDocuments(),
+      tickets,
       clients: activeEntities(),
+      users: listUsers(),
       canCreate: uiCan('postventa:create'),
       canTransition: uiCan('postventa:transition'),
       ticketFormOpen: state.ticketFormOpen,
+      selectedTicket: tickets.find((ticket) => ticket.id === state.selectedTicketId) || null,
+      formErrors: state.ticketErrors,
       ticketFormHtml: state.ticketFormOpen
         ? renderTicketFormHtml(state.config, {
             clients: activeEntities(),
@@ -1348,7 +1367,9 @@ export function initApp(rootEl = null, options = {}) {
   function buildTicketFormBaseline(values = {}) {
     return {
       entity_id: '',
+      tipo_solicitud: '',
       asunto: '',
+      descripcion: '',
       categoria: '',
       prioridad: '',
       status: state.config.postventa?.states?.[0] || 'Abierto',
@@ -1527,6 +1548,21 @@ export function initApp(rootEl = null, options = {}) {
     const noteEl = rootEl.querySelector(`[data-ticket-note="${ticketId}"]`);
     try {
       changeTicketStatus(ticketId, selectEl.value, noteEl?.value || '');
+      state.ticketErrors = {};
+      refreshData();
+      render();
+    } catch (err) {
+      if (err?.message === MESSAGES.permissionDenied) return showPermissionDenied();
+      state.ticketErrors = err?.errors || { _form: MESSAGES.required };
+      render();
+    }
+  }
+
+  function onTicketDetailSubmit(formEl) {
+    const status = formValues(formEl).status || '';
+    const noteEl = formEl.querySelector('[name="nota_resolucion"]');
+    try {
+      changeTicketStatus(state.selectedTicketId, status, noteEl?.value || '');
       state.ticketErrors = {};
       refreshData();
       render();
@@ -1845,10 +1881,32 @@ export function initApp(rootEl = null, options = {}) {
     state.view = 'postventa';
     state.manageTab = 'entity';
     state.ticketFormOpen = true;
+    state.selectedTicketId = null;
     state.ticketValues = buildTicketFormBaseline({ entity_id: entity.entity_id });
     state.ticketBaseline = { ...state.ticketValues };
     state.ticketErrors = {};
     state.ticketClientSearch = '';
+    syncUrl();
+    render();
+  }
+
+  function viewTicket(ticketId, entityId) {
+    if (!uiCan('postventa:view') && !uiCan('postventa:view_own')) {
+      showPermissionDenied();
+      return;
+    }
+    const tickets = visibleTicketDocuments();
+    const ticket =
+      tickets.find((item) => item.id === ticketId) ||
+      (entityId ? tickets.find((item) => item.entity_id === entityId) : null);
+    if (!ticket) return;
+    if (hasUnsavedChanges() && !confirmDiscardChanges()) return;
+    discardDrafts();
+    state.view = 'postventa';
+    state.manageTab = 'entity';
+    state.ticketFormOpen = false;
+    state.selectedTicketId = ticket.id;
+    state.ticketErrors = {};
     syncUrl();
     render();
   }
@@ -1920,6 +1978,14 @@ export function initApp(rootEl = null, options = {}) {
       case 'open-ticket':
         openTicketForEntity(target.dataset.entityId);
         break;
+      case 'view-ticket':
+        viewTicket(target.dataset.ticketId, target.dataset.entityId);
+        break;
+      case 'close-ticket-detail':
+        state.selectedTicketId = null;
+        state.ticketErrors = {};
+        render();
+        break;
       case 'navigate':
         if (target.dataset.view === 'manage-document' && state.view !== 'manage') {
           resetDocumentCreation();
@@ -1947,6 +2013,7 @@ export function initApp(rootEl = null, options = {}) {
         }
         if (state.ticketFormOpen) break;
         state.ticketFormOpen = true;
+        state.selectedTicketId = null;
         state.ticketBaseline = buildTicketFormBaseline();
         state.ticketValues = { ...state.ticketBaseline };
         state.ticketErrors = {};
@@ -2179,6 +2246,9 @@ export function initApp(rootEl = null, options = {}) {
     } else if (event.target.id === 'ticket-form') {
       event.preventDefault();
       onTicketFormSubmit(event.target);
+    } else if (event.target.id === 'ticket-detail-form') {
+      event.preventDefault();
+      onTicketDetailSubmit(event.target);
     } else if (event.target.id === 'capture-form') {
       event.preventDefault();
       const values = collectCaptureFormData(event.target, state.config, state.captureValues);

@@ -21,7 +21,7 @@ import {
   validateEntityData,
 } from './storage.js';
 
-export const DEMO_MARKER_KEY = 'erp_demo_dataset_v1';
+export const DEMO_MARKER_KEY = 'erp_demo_dataset_v2';
 export const DEMO_MARKER = '[DEMO CRM]';
 export const DEMO_COUNTS = Object.freeze({
   clients: 20,
@@ -304,7 +304,78 @@ const SALES_TEAM_SPECS = [
   },
 ];
 
-const TICKET_SUBJECTS = [
+const TICKET_SPECS = Object.freeze([
+  Object.freeze({
+    asunto: 'Cobro duplicado en la implementación ERP',
+    descripcion:
+      'La última factura de la Implementación ERP (SERV-001) incluye dos veces el cargo de despliegue. Solicitamos revisar el detalle y emitir la nota de crédito correspondiente.',
+    tipo_solicitud: 'reclamo',
+    categoria: 'facturacion',
+    prioridad: 'alta',
+  }),
+  Object.freeze({
+    asunto: 'Fallo en la integración API de pedidos',
+    descripcion:
+      'Desde la integración con sistemas externos (SERV-006), el envío de pedidos responde error 500 cuando el cliente tiene más de 50 líneas. El equipo de bodega no puede sincronizar los pedidos del día.',
+    tipo_solicitud: 'problema_tecnico',
+    categoria: 'soporte_tecnico',
+    prioridad: 'alta',
+  }),
+  Object.freeze({
+    asunto: 'Duda sobre el alcance de la auditoría de procesos',
+    descripcion:
+      'Antes de iniciar la Auditoría de procesos (SERV-005), queremos saber si el servicio considera entrevistas con los responsables de cada área y un plan de recomendaciones priorizado.',
+    tipo_solicitud: 'consulta',
+    categoria: 'consulta',
+    prioridad: 'baja',
+    nota_resolucion:
+      'Se envió el alcance del servicio y se confirmaron las entrevistas por área y el informe priorizado.',
+  }),
+  Object.freeze({
+    asunto: 'Acceso a materiales de la capacitación de usuarios',
+    descripcion:
+      'Los usuarios nuevos no pueden descargar el material de la Capacitación de usuarios (SERV-003) realizada el mes pasado. Necesitamos restaurar el acceso o agendar una sesión de reposición.',
+    tipo_solicitud: 'reclamo',
+    categoria: 'garantia',
+    prioridad: 'media',
+  }),
+  Object.freeze({
+    asunto: 'Cambio de correo para alertas del dashboard ejecutivo',
+    descripcion:
+      'Queremos que las alertas del Dashboard ejecutivo (SERV-007) lleguen al correo del nuevo responsable de gerencia. El destinatario actual dejó la organización.',
+    tipo_solicitud: 'consulta',
+    categoria: 'consulta',
+    prioridad: 'media',
+  }),
+  Object.freeze({
+    asunto: 'Indicadores del dashboard ejecutivo no coinciden',
+    descripcion:
+      'El total de ventas del Dashboard ejecutivo (SERV-007) es mayor al de los documentos cerrados ganados del mes. Solicitamos revisar la fórmula y dejar el panel consistente con los registros.',
+    tipo_solicitud: 'problema_tecnico',
+    categoria: 'soporte_tecnico',
+    prioridad: 'media',
+    nota_resolucion:
+      'Se recalculó el indicador desde los documentos cerrados ganados y se verificó el valor con el cliente.',
+  }),
+  Object.freeze({
+    asunto: 'Latencia en el panel de indicadores',
+    descripcion:
+      'Después de activar la integración API (SERV-006), el panel de indicadores tarda más de 30 segundos en cargar durante el horario de mayor uso. Afecta el seguimiento del equipo de atención.',
+    tipo_solicitud: 'problema_tecnico',
+    categoria: 'soporte_tecnico',
+    prioridad: 'alta',
+  }),
+  Object.freeze({
+    asunto: 'Cotización para reactivar el soporte extendido',
+    descripcion:
+      'Necesitamos una cotización para reactivar el Soporte extendido (SERV-008) y contar con atención fuera del horario habitual durante el próximo mes.',
+    tipo_solicitud: 'otro',
+    categoria: 'facturacion',
+    prioridad: 'baja',
+  }),
+]);
+
+const LEGACY_TICKET_SUBJECTS = new Set([
   'No carga el listado de clientes',
   'Duda sobre facturación electrónica',
   'Solicitud de garantía de implementación',
@@ -313,7 +384,7 @@ const TICKET_SUBJECTS = [
   'Cambio de correo de contacto',
   'Latencia en el panel de indicadores',
   'Consulta sobre copia de respaldo',
-];
+]);
 
 function readJson(key, fallback) {
   try {
@@ -528,6 +599,7 @@ function buildDocuments(existing, entities, services, config, errors) {
   let interactionsCreated = 0;
   let quotesCreated = 0;
   let ticketsCreated = 0;
+  let ticketsUpdated = 0;
 
   function appendDocument(document, key) {
     if (existingKeys.has(key)) return false;
@@ -645,15 +717,50 @@ function buildDocuments(existing, entities, services, config, errors) {
     'Abierto',
     'En revisión',
   ];
-  const ticketCategories = ['soporte_tecnico', 'facturacion', 'garantia', 'consulta'];
-  const ticketPriorities = ['media', 'alta', 'baja', 'media'];
   for (let index = 0; index < DEMO_COUNTS.tickets; index += 1) {
     const key = `${DEMO_RECORD_KEYS.ticket}${pad(index + 1)}`;
     const entity = activeEntities[(index * 2) % activeEntities.length];
+    const spec = TICKET_SPECS[index % TICKET_SPECS.length];
     const status = ticketStatuses[index];
-    const category = ticketCategories[index % ticketCategories.length];
     const startDate = isoOffset(-55 + index * 5);
     const endDate = status === 'Resuelto' ? isoOffset(-50 + index * 5) : '';
+    const existingTicket = documents.find(
+      (document) => document.demoKey === key || document.automation_key === key
+    );
+
+    if (existingTicket) {
+      const needsUpdate =
+        !String(existingTicket.descripcion || '').trim() ||
+        LEGACY_TICKET_SUBJECTS.has(existingTicket.asunto);
+      if (!needsUpdate) continue;
+      const updatedTicket = {
+        ...existingTicket,
+        ticket: true,
+        asunto: spec.asunto,
+        descripcion: spec.descripcion,
+        tipo_solicitud: spec.tipo_solicitud,
+        categoria: spec.categoria,
+        prioridad: spec.prioridad,
+        notes: `${DEMO_MARKER} ${spec.asunto}: ${spec.descripcion}`,
+        nota_resolucion:
+          existingTicket.nota_resolucion ||
+          (status === 'Resuelto' ? spec.nota_resolucion || '' : ''),
+        updatedAt: existingTicket.updatedAt || existingTicket.createdAt || stamp(startDate),
+      };
+      const errorsForTicket = validateTicketValues(updatedTicket, {
+        entities,
+        config: config.postventa,
+        requireDetails: false,
+      });
+      if (Object.keys(errorsForTicket).length) {
+        errors.push(`${key}: ${Object.values(errorsForTicket).join(' ')}`);
+        continue;
+      }
+      documents[documents.indexOf(existingTicket)] = updatedTicket;
+      ticketsUpdated += 1;
+      continue;
+    }
+
     const ticket = {
       demoKey: key,
       id: generateRecordId(),
@@ -661,15 +768,14 @@ function buildDocuments(existing, entities, services, config, errors) {
       ticket: true,
       startDate,
       endDate,
-      notes: `${DEMO_MARKER} Ticket de ${entity.name}: ${TICKET_SUBJECTS[index]}.`,
+      notes: `${DEMO_MARKER} ${spec.asunto}: ${spec.descripcion}`,
       status,
-      asunto: TICKET_SUBJECTS[index],
-      categoria: category,
-      prioridad: ticketPriorities[index % ticketPriorities.length],
-      nota_resolucion:
-        status === 'Resuelto'
-          ? `Se validó el caso con ${entity.name} y se dejó documentada la solución.`
-          : '',
+      asunto: spec.asunto,
+      descripcion: spec.descripcion,
+      tipo_solicitud: spec.tipo_solicitud,
+      categoria: spec.categoria,
+      prioridad: spec.prioridad,
+      nota_resolucion: status === 'Resuelto' ? spec.nota_resolucion || '' : '',
       createdAt: stamp(startDate),
       updatedAt: stamp(endDate || startDate),
       ownerId: entity.ownerId,
@@ -685,13 +791,12 @@ function buildDocuments(existing, entities, services, config, errors) {
       errors.push(`${key}: ${Object.values(errorsForTicket).join(' ')}`);
       continue;
     }
-    if (existingKeys.has(key)) continue;
     documents.push(ticket);
     existingKeys.add(key);
     ticketsCreated += 1;
   }
 
-  return { documents, interactionsCreated, quotesCreated, ticketsCreated };
+  return { documents, interactionsCreated, quotesCreated, ticketsCreated, ticketsUpdated };
 }
 
 function currentMonthISO(preferredDay) {
@@ -938,7 +1043,8 @@ export function ensureDemoData() {
   if (
     documentsResult.interactionsCreated ||
     documentsResult.quotesCreated ||
-    documentsResult.ticketsCreated
+    documentsResult.ticketsCreated ||
+    documentsResult.ticketsUpdated
   ) {
     writeJson(DOCUMENTS_KEY, documentsResult.documents);
   }
@@ -949,6 +1055,7 @@ export function ensureDemoData() {
     interactionsCreated: documentsResult.interactionsCreated,
     quotesCreated: documentsResult.quotesCreated,
     ticketsCreated: documentsResult.ticketsCreated,
+    ticketsUpdated: documentsResult.ticketsUpdated,
     campaignsCreated: campaignsResult.persisted ? campaignsResult.created : 0,
     servicesCreated: servicesResult.created,
     totalEntities: loadEntities().length,

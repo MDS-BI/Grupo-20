@@ -13,13 +13,18 @@ export function ticketOptionsHtml(options, selected, placeholder) {
     .join('')}`;
 }
 
-function renderFieldHtml({ id, label, hint, required, control, attrs = '' }) {
-  return `<div class="form-field"${attrs}><label for="${id}">${escapeHtml(label)}${required ? ' *' : ''}</label>${control}<p class="field-hint">${escapeHtml(hint)}</p></div>`;
+function renderFieldHtml({ id, label, hint, required, control, attrs = '', error = '' }) {
+  const className = error ? 'form-field has-error' : 'form-field';
+  const errorHtml = error
+    ? `<p id="${id}-error" class="field-error" role="alert">${escapeHtml(error)}</p>`
+    : '';
+  return `<div class="${className}"${attrs}><label for="${id}">${escapeHtml(label)}${required ? ' *' : ''}</label>${control}${errorHtml}<p class="field-hint">${escapeHtml(hint)}</p></div>`;
 }
 
 export function renderTicketFormHtml(config, options = {}) {
   const { clients = [], formValues = {}, formErrors = {}, ticketClientSearch = '' } = options;
   const postventa = config?.postventa || DEFAULT_POSTVENTA_CONFIG;
+  const requestTypes = postventa.requestTypeOptions || DEFAULT_POSTVENTA_CONFIG.requestTypeOptions;
   const resolutionState = postventa.resolutionNoteStates?.[0] || 'Resuelto';
   const searchText = String(ticketClientSearch || '')
     .trim()
@@ -59,11 +64,30 @@ export function renderTicketFormHtml(config, options = {}) {
       </select>`,
     })}
     ${renderFieldHtml({
+      id: 'ticket-tipo',
+      label: 'Tipo de solicitud',
+      hint: 'Indica si es una consulta, un reclamo, un problema técnico u otro.',
+      required: true,
+      error: formErrors.tipo_solicitud || '',
+      control: `<select id="ticket-tipo" name="tipo_solicitud" required>
+        ${ticketOptionsHtml(requestTypes, formValues.tipo_solicitud || '', '-- Selecciona --')}
+      </select>`,
+    })}
+    ${renderFieldHtml({
       id: 'ticket-asunto',
       label: 'Asunto',
       hint: 'Describe brevemente el problema.',
       required: true,
+      error: formErrors.asunto || '',
       control: `<input id="ticket-asunto" name="asunto" type="text" value="${escapeHtml(formValues.asunto || '')}" required />`,
+    })}
+    ${renderFieldHtml({
+      id: 'ticket-descripcion',
+      label: 'Descripción del problema',
+      hint: 'Detalla qué ocurrió y qué esperabas que sucediera.',
+      required: true,
+      error: formErrors.descripcion || '',
+      control: `<textarea id="ticket-descripcion" name="descripcion" rows="4" required>${escapeHtml(formValues.descripcion || '')}</textarea>`,
     })}
     ${renderFieldHtml({
       id: 'ticket-categoria',

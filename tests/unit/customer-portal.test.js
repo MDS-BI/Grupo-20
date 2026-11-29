@@ -73,6 +73,8 @@ describe('Utilidades del Portal del Cliente', () => {
       ticket: true,
       entity_id: 'cli-1',
       asunto: 'Consulta',
+      descripcion: 'No encuentro mi pedido.',
+      tipo_solicitud: 'consulta',
       categoria: 'consulta',
       notes: 'No encuentro mi pedido.',
       status: 'Abierto',

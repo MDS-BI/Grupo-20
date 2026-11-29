@@ -265,7 +265,16 @@ describe('carga de demostración del CRM Comercial', () => {
     expect(
       listTicketDocuments({ documents: state.documents, entities: state.entities })
     ).toHaveLength(8);
-    expect(document.body.textContent).toContain('No carga el listado de clientes');
+    expect(document.body.textContent).toContain('Cobro duplicado en la implementación ERP');
+    expect(state.documents.filter((document) => document.ticket === true)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          asunto: 'Cobro duplicado en la implementación ERP',
+          tipo_solicitud: 'reclamo',
+          descripcion: expect.stringContaining('Implementación ERP (SERV-001)'),
+        }),
+      ])
+    );
 
     const beforeReload = snapshot();
     app.destroy();

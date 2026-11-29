@@ -15,7 +15,12 @@ import { getConfig } from './module-config.js';
 import { transitionStage } from './utils/marketing-stage.js';
 import { runAutomationRules } from './utils/marketing-automation.js';
 import { normalizeMarketingConfig } from './utils/marketing-config.js';
-import { DEFAULT_POSTVENTA_CONFIG, isTicket, validateTicketValues } from './utils/postventa.js';
+import {
+  DEFAULT_POSTVENTA_CONFIG,
+  isTicket,
+  requestTypeFromCategory,
+  validateTicketValues,
+} from './utils/postventa.js';
 import { lostReasonKey, validateLostReason } from './utils/lost-reason.js';
 import {
   CATALOG_STORAGE_KEY,
@@ -952,6 +957,8 @@ export function createTicketDocument(values = {}) {
     notes: '',
     status,
     asunto: sanitizeText(values.asunto || ''),
+    descripcion: sanitizeText(values.descripcion || ''),
+    tipo_solicitud: values.tipo_solicitud || requestTypeFromCategory(values.categoria),
     categoria: values.categoria,
     prioridad: values.prioridad,
     nota_resolucion: config.resolutionNoteStates.includes(status)
@@ -981,6 +988,8 @@ export function createPortalTicketDocument(values = {}) {
     notes: result.values.notes,
     status: result.values.status,
     asunto: result.values.asunto,
+    descripcion: result.values.descripcion,
+    tipo_solicitud: result.values.tipo_solicitud,
     categoria: result.values.categoria,
     prioridad: result.values.prioridad,
     nota_resolucion: '',
@@ -1004,7 +1013,7 @@ export function changeTicketStatus(documentId, nextStatus, resolutionNote = '') 
   }
   const errors = validateTicketValues(
     { ...existing, status: nextStatus, nota_resolucion: resolutionNote },
-    { entities: loadEntities(), config }
+    { entities: loadEntities(), config, requireDetails: false }
   );
   if (Object.keys(errors).length) throw new ValidationError(errors);
   const updated = {
